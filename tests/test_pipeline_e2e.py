@@ -47,6 +47,14 @@ def test_full_pipeline(env):
     assert champ["n_train"] + champ["n_val"] == 60 and '"lot0"' in champ["train_lots"]
     assert champ["checkpoint_path"].endswith("_v1.pt")
 
+    # Bouton « Prédire » : CSV au format labels.csv + confiances + modèle
+    from app.services.inference import predictions_csv
+
+    content, info = predictions_csv("lot0")
+    lines = content.strip().splitlines()
+    assert lines[0].startswith("filename,scale_type,dorsal_type,wing_type,pelvic_type,tail_type,eye_type,has_teeth,")
+    assert lines[0].endswith(",modele") and len(lines) == 61 and info["n_rows"] == 60
+
     r2 = run_lot("lot2", ["cnn1_vgg"])
     assert not r2["plan"]["train"]  # aucune nouvelle étiquette : pas de réentraînement
     assert r2["annot"]["n_requested"] == 20  # le prof doit annoter le lot

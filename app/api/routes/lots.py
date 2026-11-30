@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import Response
 
 from app.core.attributes import ATTRIBUTE_NAMES
 from app.core.database import get_conn
@@ -62,3 +63,22 @@ def lot_images(lot: str) -> list[dict]:
         r["labels"] = {a: r.pop(a) for a in ATTRIBUTE_NAMES}
         r["predictions"] = preds.get(r["id"])
     return rows
+
+
+@router.post("/lots/{lot}/predict")
+def predict_lot_csv(lot: str):
+    """Prédit toutes les images du lot avec le champion et renvoie un CSV à télécharger."""
+    from app.services.inference import predictions_csv
+
+    with get_conn() as conn:
+        if not conn.execute("SELECT 1 FROM images WHERE lot=? LIMIT 1", (lot,)).fetchone():
+            raise HTTPException(404, f"lot {lot} inconnu ou sans images")
+    try:
+        content, summary = predictions_csv(lot)
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc))
+    filename = f"predictions_{lot}_{summary['model'].replace(' ', '_')}.csv"
+    return Response(content, media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"',
+                             "X-Model": summary["model"], "X-Rows": str(summary["n_rows"]),
+                             "Access-Control-Expose-Headers": "Content-Disposition, X-Model, X-Rows"})

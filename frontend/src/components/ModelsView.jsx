@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { api } from '../services/api.js'
 import {
   ATTRIBUTE_LABELS, ATTRIBUTE_SHORT, chanceF1, heat, nearChance, params, pct, shortDate,
@@ -9,17 +9,24 @@ import ArchitectureDiagram from './models/ArchitectureDiagram.jsx'
 
 const ATTRS = Object.keys(ATTRIBUTE_SHORT)
 
-// Page Modèles : une carte par CNN ; au clic, son schéma de couches et les statistiques de chaque version.
+const subRoute = () => decodeURIComponent(location.hash.slice(1).split('/')[1] || '') || null
+
+// Page Modèles : #models liste les CNN en cartes ; #models/<cnn> ouvre la sous-page d'un CNN
+// (schéma des couches et statistiques de chaque version).
 export default function ModelsView() {
   const models = useLoad(api.models)
   const archs = useLoad(api.architectures)
-  // Sélection dans l'adresse (#models/<cnn>) : lien partageable vers un CNN précis.
-  const [selected, setSelectedState] = useState(() => location.hash.split('/')[1] || null)
-  const setSelected = (arch) => {
-    setSelectedState(arch)
-    history.replaceState(null, '', `#models/${arch}`)
-  }
+  const [selected, setSelected] = useState(subRoute)
   const { bind, node: tip } = useTooltip()
+
+  useEffect(() => {
+    const onHash = () => {
+      setSelected(subRoute())
+      window.scrollTo({ top: 0 })
+    }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
 
   const byArch = useMemo(() => {
     const out = {}
@@ -29,28 +36,42 @@ export default function ModelsView() {
   }, [models.data])
 
   const list = archs.data || []
-  const championArch = (models.data || []).find((m) => m.is_champion)?.architecture
-  const current = list.find((a) => a.arch === selected) || list.find((a) => a.arch === championArch) || list[0]
+  const current = selected ? list.find((a) => a.arch === selected) : null
 
   return (
     <Status loading={(models.loading && !models.data) || (archs.loading && !archs.data)} error={models.error || archs.error}>
-      <div className="cnn-cards" role="list">
-        {list.map((a) => (
-          <CnnCard key={a.arch} arch={a} versions={byArch[a.arch] || []} selected={a.arch === current?.arch}
-            onSelect={() => setSelected(a.arch)} bind={bind} />
-        ))}
-      </div>
-      {current && <CnnDetail arch={current} versions={byArch[current.arch] || []} bind={bind} />}
+      {selected ? (
+        <>
+          <nav className="breadcrumb" aria-label="Fil d’Ariane">
+            <a href="#models">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+                strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+              Modèles
+            </a>
+            <span aria-hidden="true">/</span>
+            <span className="mono" aria-current="page">{selected}</span>
+          </nav>
+          {current ? (
+            <CnnDetail arch={current} versions={byArch[current.arch] || []} bind={bind} />
+          ) : (
+            <p className="notice">Ce CNN n’existe pas ou ne fait plus partie des candidats.</p>
+          )}
+        </>
+      ) : (
+        <div className="cnn-cards" role="list">
+          {list.map((a) => <CnnCard key={a.arch} arch={a} versions={byArch[a.arch] || []} bind={bind} />)}
+        </div>
+      )}
       {tip}
     </Status>
   )
 }
 
-function CnnCard({ arch, versions, selected, onSelect, bind }) {
+function CnnCard({ arch, versions, bind }) {
   const latest = versions[0]
   const isChampion = versions.some((v) => v.is_champion)
   return (
-    <button type="button" role="listitem" className={`cnn-card ${selected ? 'selected' : ''}`} aria-pressed={selected} onClick={onSelect}>
+    <a role="listitem" className="cnn-card" href={`#models/${encodeURIComponent(arch.arch)}`}>
       <span className="cnn-card-head">
         <span className="mono cnn-name">{arch.arch}</span>
         {isChampion && <span className="tag">champion</span>}
@@ -76,7 +97,10 @@ function CnnCard({ arch, versions, selected, onSelect, bind }) {
       ) : (
         <span className="cnn-empty">Pas encore entraîné</span>
       )}
-    </button>
+      <span className="cnn-open" aria-hidden="true">Voir le détail
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6" /></svg>
+      </span>
+    </a>
   )
 }
 
@@ -85,6 +109,7 @@ function CnnDetail({ arch, versions, bind }) {
     <section className="cnn-detail" aria-labelledby="cnn-detail-title">
       <header className="cnn-detail-head">
         <h2 id="cnn-detail-title"><span className="mono">{arch.arch}</span></h2>
+        {versions.some((v) => v.is_champion) && <span className="tag">champion</span>}
         <span className="small">{arch.family} · {params(arch.params)} paramètres · entrée {arch.input.join(' × ')}</span>
       </header>
 
@@ -108,7 +133,7 @@ function CnnDetail({ arch, versions, bind }) {
               <tr>
                 <th>Version</th><th className="n">F1 macro</th><th className="n">7 justes</th>
                 {ATTRS.map((a) => <th key={a} className="n">{ATTRIBUTE_SHORT[a]}</th>)}
-                <th className="n">Images annotées</th><th>Configuration</th><th>Date</th>
+                <th className="n">Images annotées</th><th>Date</th>
               </tr>
             </thead>
             <tbody>
@@ -116,7 +141,7 @@ function CnnDetail({ arch, versions, bind }) {
                 <tr key={m.id}>
                   <td className="nowrap">
                     <span className="version">v{m.version}</span>
-                    {m.is_champion && <span className="tag">champion</span>}
+                    {m.is_champion ? <span className="tag">champion</span> : null}
                   </td>
                   <td className="n strong">{pct(m.val_mean_f1)}</td>
                   <td className="n">{pct(m.val_exact_match, 0)}</td>
@@ -133,7 +158,6 @@ function CnnDetail({ arch, versions, bind }) {
                   <td className="n" title={Object.entries(m.train_lots || {}).map(([l, n]) => `${l} (${n})`).join(', ')}>
                     {m.n_train != null ? `${m.n_train} + ${m.n_val}` : '—'}
                   </td>
-                  <td className="small nowrap">{m.config || '—'}</td>
                   <td className="small nowrap">{shortDate(m.created_at)}</td>
                 </tr>
               ))}

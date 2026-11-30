@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from '../services/api.js'
 import { isAlertStatus, pct, statusLabel } from '../utils/format.js'
 import { Status, useLoad } from './useLoad.jsx'
@@ -59,6 +59,7 @@ export default function LotsView({ go }) {
                     <td className="n">{l.n_labeled}</td>
                     <td className={`n ${l.dataset_drift ? 'fail' : ''}`}>{pct(l.drift_share, 0)}</td>
                     <td className="actions">
+                      <PredictButton lot={l.name} />
                       <button className="ghost" onClick={() => go('images', l.name)}>Images</button>
                     </td>
                   </tr>
@@ -85,5 +86,36 @@ function Budget({ plan }) {
         <span className="planned" style={{ width: `${(100 * planned) / total}%` }} />
       </div>
     </div>
+  )
+}
+
+// Prédit le lot avec le modèle champion et télécharge le CSV des classes prédites.
+function PredictButton({ lot }) {
+  const [state, setState] = useState({ busy: false, error: null, done: null })
+  const run = async () => {
+    setState({ busy: true, error: null, done: null })
+    try {
+      const { blob, name, model, rows } = await api.predictLot(lot)
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = name
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      setState({ busy: false, error: null, done: `${rows} images · ${model}` })
+    } catch (e) {
+      setState({ busy: false, error: e.message, done: null })
+    }
+  }
+  return (
+    <span className="predict">
+      <button type="button" className="secondary" onClick={run} disabled={state.busy} aria-busy={state.busy}>
+        {state.busy ? 'Prédiction…' : 'Prédire'}
+      </button>
+      {state.error && <span className="predict-msg fail" role="alert">{state.error}</span>}
+      {state.done && <span className="predict-msg small" role="status">CSV téléchargé · {state.done}</span>}
+    </span>
   )
 }

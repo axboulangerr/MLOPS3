@@ -62,6 +62,15 @@ function layout(layers, x0, cy, scale = 1) {
   return { boxes, x }
 }
 
+// Libellé sur deux lignes au plus, coupé à l'espace le plus proche du milieu.
+function wrap(label) {
+  if (label.length <= 12 || !label.includes(' ')) return [label]
+  const mid = label.length / 2
+  let cut = -1
+  for (let i = 0; i < label.length; i++) if (label[i] === ' ' && (cut < 0 || Math.abs(i - mid) < Math.abs(cut - mid))) cut = i
+  return [label.slice(0, cut), label.slice(cut + 1)]
+}
+
 const shapeText = (s) => (s[1] === 1 && s[2] === 1 ? `vecteur de ${s[0]}` : `${s[0]} × ${s[1]} × ${s[2]}`)
 
 export default function ArchitectureDiagram({ arch, bind }) {
@@ -83,12 +92,12 @@ export default function ArchitectureDiagram({ arch, bind }) {
 
   // Branches (cnn5) : rangées sous le tronc principal, à échelle réduite.
   const branchRows = arch.branches.map((b, i) => {
-    const cy = 300 + i * 104
+    const cy = 310 + i * 104
     const row = layout([{ kind: 'input', label: 'Entrée', shape: arch.input }, ...b.layers], 8, cy, 0.62)
     return { ...b, cy, row }
   })
   const width = Math.max(outX + 150, ...branchRows.map((r) => r.row.x + 160))
-  const height = branchRows.length ? 300 + branchRows.length * 104 - 40 : 236
+  const height = branchRows.length ? 310 + branchRows.length * 104 - 40 : 250
 
   const last = main.boxes[main.boxes.length - 1]
   const lastRight = last.x + last.w + last.d
@@ -110,8 +119,10 @@ export default function ArchitectureDiagram({ arch, bind }) {
         {main.boxes.map((b, i) => (
           <g key={i}>
             <Box x={b.x} cy={MAIN_CY} w={b.w} h={b.h} kind={b.kind} onBind={bind} label={b.label} shape={shapeText(b.shape)} />
-            <text x={b.x0 + b.slot / 2} y={206} className="arch-label" textAnchor="middle">{b.label}</text>
-            <text x={b.x0 + b.slot / 2} y={221} className="arch-shape" textAnchor="middle">{shapeText(b.shape)}</text>
+            <text x={b.x0 + b.slot / 2} y={204} className="arch-label" textAnchor="middle">
+              {wrap(b.label).map((line, k) => <tspan key={k} x={b.x0 + b.slot / 2} dy={k ? 13 : 0}>{line}</tspan>)}
+            </text>
+            <text x={b.x0 + b.slot / 2} y={204 + 13 * wrap(b.label).length + 2} className="arch-shape" textAnchor="middle">{shapeText(b.shape)}</text>
           </g>
         ))}
 
@@ -130,8 +141,8 @@ export default function ArchitectureDiagram({ arch, bind }) {
                   </g>
                 )
               })}
-              <text x={col.x} y={206} className="arch-label" textAnchor="middle">Dense</text>
-              <text x={col.x} y={221} className="arch-shape" textAnchor="middle">{col.units}</text>
+              <text x={col.x} y={204} className="arch-label" textAnchor="middle">Dense</text>
+              <text x={col.x} y={219} className="arch-shape" textAnchor="middle">{col.units}</text>
             </g>
           )
         })}

@@ -91,3 +91,37 @@ def predict_image(image, settings: Settings | None = None) -> dict:
     probas = {a: torch.softmax(logits[a], dim=1).numpy() for a in ATTRIBUTE_NAMES}
     return {"model_id": champion["id"], "architecture": champion["architecture"],
             "predictions": format_predictions(probas, 0)}
+
+
+def predictions_csv(lot: str, settings: Settings | None = None) -> tuple[str, dict]:
+    """Prédit le lot avec le champion actuel et renvoie (CSV, résumé).
+
+    Colonnes : filename + les 7 attributs (même format que labels.csv, réutilisable tel quel),
+    puis la confiance de chaque prédiction, puis le modèle utilisé.
+    """
+    import csv
+    import io
+
+    s = settings or get_settings()
+    summary = predict_lot(lot, s)
+    if not summary.get("model_id"):
+        raise RuntimeError("Aucun modèle champion disponible")
+    with get_conn(s.db_path) as conn:
+        champ = conn.execute("SELECT architecture, version FROM models WHERE id=?", (summary["model_id"],)).fetchone()
+        rows = conn.execute(
+            """SELECT i.filename, p.attribute, p.predicted, p.confidence FROM predictions p
+               JOIN images i ON i.id = p.image_id WHERE i.lot=? AND p.model_id=? ORDER BY i.filename""",
+            (lot, summary["model_id"])).fetchall()
+    by_file: dict[str, dict] = {}
+    for r in rows:
+        by_file.setdefault(r["filename"], {})[r["attribute"]] = (r["predicted"], r["confidence"])
+    model_label = f"{champ['architecture']} v{champ['version']}" if champ["version"] else champ["architecture"]
+
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["filename", *ATTRIBUTE_NAMES, *[f"confiance_{a}" for a in ATTRIBUTE_NAMES], "modele"])
+    for fname in sorted(by_file):
+        preds = by_file[fname]
+        w.writerow([fname, *[preds[a][0] for a in ATTRIBUTE_NAMES],
+                    *[f"{preds[a][1]:.4f}" for a in ATTRIBUTE_NAMES], model_label])
+    return buf.getvalue(), {**summary, "model": model_label, "n_rows": len(by_file)}

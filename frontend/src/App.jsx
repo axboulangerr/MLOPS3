@@ -1,57 +1,66 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api } from './services/api.js'
 import { pct } from './utils/format.js'
+import Sidebar from './components/Sidebar.jsx'
+import { IconDrift, IconImages, IconLots, IconModels } from './components/icons.jsx'
 import LotsView from './components/LotsView.jsx'
 import ImagesView from './components/ImagesView.jsx'
 import ModelsView from './components/ModelsView.jsx'
 import DriftView from './components/DriftView.jsx'
 
 const VIEWS = [
-  { id: 'lots', label: 'Lots', Component: LotsView },
-  { id: 'images', label: 'Images', Component: ImagesView },
-  { id: 'models', label: 'Modèles', Component: ModelsView },
-  { id: 'drift', label: 'Drift & alertes', Component: DriftView },
+  { id: 'lots', label: 'Lots', Icon: IconLots, Component: LotsView },
+  { id: 'images', label: 'Images', Icon: IconImages, Component: ImagesView },
+  { id: 'models', label: 'Modèles', Icon: IconModels, Component: ModelsView },
+  { id: 'drift', label: 'Drift & alertes', Icon: IconDrift, Component: DriftView },
 ]
 
 export default function App() {
   const [view, setView] = useState(() => location.hash.slice(1) || 'lots')
   const [health, setHealth] = useState(null)
   const [focusLot, setFocusLot] = useState(null)
+  const [badges, setBadges] = useState({})
+
+  // Compteurs d'état de la sidebar : lots à annoter, alertes ouvertes.
+  const refreshBadges = useCallback(() => {
+    Promise.allSettled([api.annotationPlan(), api.alerts()]).then(([plan, alerts]) => {
+      const toAnnotate = plan.status === 'fulfilled'
+        ? Object.values(plan.value.lots).filter((l) => l.decision === 'to_annotate').length
+        : 0
+      const open = alerts.status === 'fulfilled' ? alerts.value.filter((a) => !a.acknowledged).length : 0
+      setBadges({
+        lots: { count: toAnnotate, label: `${toAnnotate} lot(s) à annoter` },
+        drift: { count: open, tone: 'alert', label: `${open} alerte(s) ouverte(s)` },
+      })
+    })
+  }, [])
 
   useEffect(() => {
     api.health().then(setHealth).catch(() => setHealth({ status: 'down' }))
+    refreshBadges()
+    const t = setInterval(refreshBadges, 30000)
     const onHash = () => setView(location.hash.slice(1) || 'lots')
     window.addEventListener('hashchange', onHash)
-    return () => window.removeEventListener('hashchange', onHash)
-  }, [])
+    return () => {
+      clearInterval(t)
+      window.removeEventListener('hashchange', onHash)
+    }
+  }, [refreshBadges])
 
   const go = (id, lot) => {
     if (lot) setFocusLot(lot)
     location.hash = id
   }
-  const Current = (VIEWS.find((v) => v.id === view) || VIEWS[0]).Component
+  const current = VIEWS.find((v) => v.id === view) || VIEWS[0]
+  const Current = current.Component
   const champ = health?.champion
 
   return (
     <div className="shell">
-      <aside className="rail">
-        <div className="brand">Léviathan</div>
-        <nav>
-          {VIEWS.map((v) => (
-            <a key={v.id} href={`#${v.id}`} className={v.id === view ? 'active' : ''}>
-              {v.label}
-            </a>
-          ))}
-        </nav>
-        <div className="rail-foot">
-          <a href="http://localhost:8080" target="_blank" rel="noreferrer">Airflow</a>
-          <a href="http://localhost:5001" target="_blank" rel="noreferrer">MLflow</a>
-          <a href="http://localhost:3000" target="_blank" rel="noreferrer">Grafana</a>
-        </div>
-      </aside>
+      <Sidebar views={VIEWS} current={current.id} badges={badges} />
       <main>
         <header className="context">
-          <h1>{VIEWS.find((v) => v.id === view)?.label}</h1>
+          <h1>{current.label}</h1>
           <span className="champion">
             {health?.status === 'down'
               ? 'API injoignable'

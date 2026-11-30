@@ -16,7 +16,7 @@ const VIEWS = [
 ]
 
 export default function App() {
-  const [view, setView] = useState(() => location.hash.slice(1) || 'lots')
+  const [view, setView] = useState(() => location.hash.slice(1).split('/')[0] || 'lots')
   const [health, setHealth] = useState(null)
   const [focusLot, setFocusLot] = useState(null)
   const [badges, setBadges] = useState({})
@@ -39,7 +39,7 @@ export default function App() {
     api.health().then(setHealth).catch(() => setHealth({ status: 'down' }))
     refreshBadges()
     const t = setInterval(refreshBadges, 30000)
-    const onHash = () => setView(location.hash.slice(1) || 'lots')
+    const onHash = () => setView(location.hash.slice(1).split('/')[0] || 'lots')
     window.addEventListener('hashchange', onHash)
     return () => {
       clearInterval(t)

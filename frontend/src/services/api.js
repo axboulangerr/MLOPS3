@@ -26,6 +26,7 @@ export const api = {
   imageDetail: (id) => request(`/images/${id}`),
   imageUrl: (id) => `${BASE}/images/${id}/file`,
   models: () => request('/models'),
+  architectures: () => request('/models/architectures'),
   drift: () => request('/drift'),
   driftReportUrl: (id) => `${BASE}/drift/${id}/report`,
   alerts: () => request('/alerts'),

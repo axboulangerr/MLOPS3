@@ -23,6 +23,15 @@ def list_models() -> list[dict]:
     return rows
 
 
+@router.get("/architectures")
+def architectures() -> list[dict]:
+    """Schéma des couches des CNN candidats (formes réelles relevées sur une image vide)."""
+    from app.core.candidates import ARCHITECTURES
+    from app.models.describe import describe_architecture
+
+    return [describe_architecture(a) for a in ARCHITECTURES]
+
+
 @router.get("/champion")
 def champion() -> dict:
     with get_conn() as conn:

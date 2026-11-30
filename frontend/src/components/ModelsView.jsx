@@ -6,6 +6,7 @@ import {
 import { Status, useLoad } from './useLoad.jsx'
 import { TipBody, useTooltip } from './Tooltip.jsx'
 import ArchitectureDiagram from './models/ArchitectureDiagram.jsx'
+import { TrainOneButton, TrainPanel, TrainStatus, useTraining } from './models/Training.jsx'
 
 const ATTRS = Object.keys(ATTRIBUTE_SHORT)
 
@@ -18,6 +19,8 @@ export default function ModelsView() {
   const archs = useLoad(api.architectures)
   const [selected, setSelected] = useState(subRoute)
   const { bind, node: tip } = useTooltip()
+  const reloadModels = models.reload
+  const training = useTraining(reloadModels)
 
   useEffect(() => {
     const onHash = () => {
@@ -52,15 +55,19 @@ export default function ModelsView() {
             <span className="mono" aria-current="page">{cnnName(selected)}</span>
           </nav>
           {current ? (
-            <CnnDetail arch={current} versions={byArch[current.arch] || []} bind={bind} />
+            <CnnDetail arch={current} versions={byArch[current.arch] || []} bind={bind} byArch={byArch}
+              training={training} />
           ) : (
             <p className="notice">Ce CNN n’existe pas ou ne fait plus partie des candidats.</p>
           )}
         </>
       ) : (
-        <div className="cnn-cards" role="list">
-          {list.map((a) => <CnnCard key={a.arch} arch={a} versions={byArch[a.arch] || []} bind={bind} />)}
-        </div>
+        <>
+          <TrainPanel archs={list.map((a) => a.arch)} byArch={byArch} training={training} />
+          <div className="cnn-cards" role="list">
+            {list.map((a) => <CnnCard key={a.arch} arch={a} versions={byArch[a.arch] || []} bind={bind} />)}
+          </div>
+        </>
       )}
       {tip}
     </Status>
@@ -104,14 +111,16 @@ function CnnCard({ arch, versions, bind }) {
   )
 }
 
-function CnnDetail({ arch, versions, bind }) {
+function CnnDetail({ arch, versions, bind, byArch, training }) {
   return (
     <section className="cnn-detail" aria-labelledby="cnn-detail-title">
       <header className="cnn-detail-head">
         <h2 id="cnn-detail-title"><span className="mono">{cnnName(arch.arch)}</span></h2>
         {versions.some((v) => v.is_champion) && <span className="tag">champion</span>}
         <span className="small">{arch.family} · {params(arch.params)} paramètres · entrée {arch.input.join(' × ')}</span>
+        <TrainOneButton arch={arch.arch} byArch={byArch} training={training} />
       </header>
+      {training.latest && (training.active || training.error) && <TrainStatus training={training} />}
 
       <div className="card">
         <h3>Architecture</h3>

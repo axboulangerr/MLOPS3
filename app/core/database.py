@@ -86,6 +86,18 @@ CREATE TABLE IF NOT EXISTS annotation_requests (
     UNIQUE(image_id)
 );
 
+-- Entraînements demandés depuis le front ; le DAG lot_watcher les déclenche (DAG train_models).
+CREATE TABLE IF NOT EXISTS train_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    architectures TEXT,            -- JSON [arch, …] ; NULL = tous les CNN candidats
+    status TEXT NOT NULL,          -- pending → queued → running → done | skipped | failed
+    airflow_run_id TEXT,
+    training_run_id INTEGER,
+    result TEXT,                   -- JSON : champion, classement, ou raison d'un saut / échec
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS training_runs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     dataset_version TEXT NOT NULL,

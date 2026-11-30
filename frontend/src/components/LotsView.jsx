@@ -80,6 +80,9 @@ function Budget({ plan }) {
     <div className="card budget">
       <div className="budget-head">
         <h2>Budget d’annotation</h2>
+        <span className="budget-ratio">
+          <strong>{spent}</strong> / {total} <span className="small">· {Math.round((100 * spent) / total)} %</span>
+        </span>
       </div>
       <div className="budget-bar" role="img" aria-label={`${spent} annotées, ${planned} prévues, ${left} restantes sur ${total}`}>
         <span className="spent" style={{ width: `${(100 * spent) / total}%` }} />

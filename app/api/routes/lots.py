@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import Response
 
 from app.core.attributes import ATTRIBUTE_NAMES
@@ -22,6 +22,18 @@ def list_lots() -> list[dict]:
                       (SELECT d.dataset_drift FROM drift_reports d WHERE d.lot=l.name ORDER BY d.id DESC LIMIT 1)
                           AS dataset_drift
                FROM lots l ORDER BY l.name""")]
+
+
+@router.post("/lots/upload", status_code=201)
+async def upload_lot(file: UploadFile = File(...)) -> dict:
+    """Ajoute un lot depuis une archive zip ; le watcher Airflow lance ensuite la pipeline."""
+    from app.services.upload import UploadError, import_lot_zip
+
+    raw = await file.read()
+    try:
+        return import_lot_zip(raw, file.filename)
+    except UploadError as e:
+        raise HTTPException(status_code=409 if "existe déjà" in str(e) else 422, detail=str(e)) from e
 
 
 @router.get("/lots/annotation-plan")

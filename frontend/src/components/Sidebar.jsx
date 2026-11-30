@@ -1,4 +1,5 @@
 import { IconExternal, LeviathanMark } from './icons.jsx'
+import LotDrop from './LotDrop.jsx'
 
 const TOOLS = [
   { label: 'Airflow', href: 'http://localhost:8080' },
@@ -34,6 +35,7 @@ export default function Sidebar({ views, current, badges = {} }) {
         })}
       </nav>
 
+      <div className="sidebar-foot">
       <nav className="sidebar-tools" aria-label="Outils de la plateforme">
         {TOOLS.map((t) => (
           <a key={t.label} href={t.href} target="_blank" rel="noreferrer" className="tool-item">
@@ -43,6 +45,8 @@ export default function Sidebar({ views, current, badges = {} }) {
           </a>
         ))}
       </nav>
+      <LotDrop />
+      </div>
     </aside>
   )
 }

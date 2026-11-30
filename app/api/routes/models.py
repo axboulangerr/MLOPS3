@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 
 from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
 
 from app.core.database import get_conn
 
@@ -41,3 +42,25 @@ def champion() -> dict:
     out = dict(row)
     out["metrics"] = json.loads(out.pop("metrics_json") or "{}")
     return out
+
+
+class TrainBody(BaseModel):
+    architectures: list[str] | None = None  # None ou [] : tous les CNN candidats
+
+
+@router.post("/train", status_code=202)
+def request_training(body: TrainBody) -> dict:
+    """Demande un entraînement (forcé) d'un ou plusieurs CNN ; démarre sous une minute via Airflow."""
+    from app.services.train_requests import TrainRequestError, create_request
+
+    try:
+        return create_request(body.architectures)
+    except TrainRequestError as e:
+        raise HTTPException(status_code=409 if "en cours" in str(e) else 422, detail=str(e)) from e
+
+
+@router.get("/train-requests")
+def train_requests(limit: int = 5) -> list[dict]:
+    from app.services.train_requests import list_requests
+
+    return list_requests(min(max(limit, 1), 50))

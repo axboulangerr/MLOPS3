@@ -30,6 +30,12 @@ export const api = {
     return { blob: await res.blob(), name, model: res.headers.get('X-Model'), rows: res.headers.get('X-Rows') }
   },
   lotSimilarity: () => request('/lots/similarity'),
+  // Ajoute un lot depuis une archive zip (dossier lotN/ ou images à plat).
+  uploadLot: (file) => {
+    const body = new FormData()
+    body.append('file', file)
+    return request('/lots/upload', { method: 'POST', body })
+  },
   lotImages: (lot) => request(`/lots/${encodeURIComponent(lot)}/images`),
   images: (params = {}) => {
     const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null)).toString()
@@ -39,6 +45,13 @@ export const api = {
   imageUrl: (id) => `${BASE}/images/${id}/file`,
   models: () => request('/models'),
   architectures: () => request('/models/architectures'),
+  // Entraînement à la demande : archs = null pour tous les CNN, ou ['cnn5_oeil_dents'].
+  trainModels: (architectures) => request('/models/train', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ architectures }),
+  }),
+  trainRequests: () => request('/models/train-requests?limit=1'),
   drift: () => request('/drift'),
   driftReportUrl: (id) => `${BASE}/drift/${id}/report`,
   alerts: () => request('/alerts'),

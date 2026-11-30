@@ -16,16 +16,29 @@ IMAGENET_STD = [0.229, 0.224, 0.225]
 
 
 RGB = "rgb"    # images couleur d'origine (extracteur de caractéristiques, CNN 1 à 4)
-GRAY = "gray"  # image d'origine convertie en niveaux de gris, sans recadrage (CNN 5)
+GRAY = "gray"  # image d'origine convertie en niveaux de gris, sans recadrage
+# Recette du notebook de l'équipe (CNN 5) : poisson détouré, recadré et centré (preprocessing.py),
+# puis pixels inversés (1 - x) : fond = 0, poisson = valeurs fortes, ce dont ont besoin les
+# branches œil / dents qui finissent par un max pooling global.
+CROP_INV = "fish_crop_inv"
 
 
-def build_transform(train: bool, settings: Settings | None = None, strong: bool = False, preprocess: str = RGB):
+class Invert:
+    """Tenseur dans [0, 1] → 1 - x (fond blanc à 0)."""
+
+    def __call__(self, x):
+        return 1.0 - x
+
+
+def build_transform(train: bool, settings: Settings | None = None, strong: bool = False, preprocess: str = RGB,
+                    augment: bool = True):
     """Transformations tensorielles. `strong` : augmentation forte (entraînement de zéro sur peu d'images).
 
     preprocess = RGB : image couleur redimensionnée, normalisation ImageNet (3 canaux).
     Sinon : l'image arrive déjà prétraitée (noir et blanc, recadrée, à la bonne taille, cf.
     app/services/preprocessing.py) ; normalisation sur 1 canal.
     Le miroir horizontal est sans risque : aucun des 7 attributs ne dépend du sens du poisson.
+    augment=False : aucune augmentation, même à l'entraînement (recette du CNN 5).
     """
     from torchvision import transforms as T
 
@@ -34,7 +47,9 @@ def build_transform(train: bool, settings: Settings | None = None, strong: bool 
     gray = preprocess != RGB                    # entrée sur 1 canal
     already_sized = preprocess not in (RGB, GRAY)  # le recadrage noir et blanc fournit déjà la bonne taille
     ops = [] if already_sized else [T.Resize(size)]
-    if train and strong:
+    if not augment:
+        pass
+    elif train and strong:
         ops += [
             T.RandomHorizontalFlip(),
             T.RandomAffine(degrees=8, translate=(0.06, 0.06), scale=(0.88, 1.12), shear=5, fill=255 if gray else 245),
@@ -46,7 +61,10 @@ def build_transform(train: bool, settings: Settings | None = None, strong: bool 
             T.RandomAffine(degrees=4, translate=(0.03, 0.03), scale=(0.95, 1.05), fill=245),
             T.ColorJitter(brightness=0.15, contrast=0.15),
         ]
-    ops += [T.ToTensor(), T.Normalize([0.5], [0.5]) if gray else T.Normalize(IMAGENET_MEAN, IMAGENET_STD)]
+    if preprocess == CROP_INV:
+        ops += [T.ToTensor(), Invert()]
+    else:
+        ops += [T.ToTensor(), T.Normalize([0.5], [0.5]) if gray else T.Normalize(IMAGENET_MEAN, IMAGENET_STD)]
     return T.Compose(ops)
 
 
@@ -65,7 +83,8 @@ def load_input(path: str, preprocess: str = RGB, settings: Settings | None = Non
     from app.services.preprocessing import preprocess_fish_image
 
     s = settings or get_settings()
-    return Image.fromarray(preprocess_fish_image(path, (s.image_height, s.image_width)), mode="L")
+    return Image.fromarray(preprocess_fish_image(path, (s.image_height, s.image_width),
+                                                 keep_scale=preprocess == CROP_INV), mode="L")
 
 
 class FishDataset(Dataset):

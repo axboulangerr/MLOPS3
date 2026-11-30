@@ -24,9 +24,11 @@ CANDIDATES: dict[str, dict] = {
     "cnn2_resnet": {},
     "cnn3_mobile": {},
     "cnn4_inception": {},
-    # Modèle de l'équipe (app/models/eye_teeth.py) : branches dédiées à l'œil et aux dents,
-    # entrée en niveaux de gris 1×160×256.
-    "cnn5_oeil_dents": {"preprocess": "gray"},
+    # Modèle de l'équipe (app/models/eye_teeth.py) : branches dédiées à l'œil et aux dents.
+    # Recette du notebook tp2 : poisson recadré + pixels inversés, pas d'augmentation,
+    # Adam lr 1e-3 constant, sans weight decay ni label smoothing, batch 16, 50 époques.
+    "cnn5_oeil_dents": {"preprocess": "fish_crop_inv", "augment": "none", "lr": 1e-3, "weight_decay": 0.0,
+                        "label_smoothing": 0.0, "scheduler": "none", "batch_size": 16, "epochs": 50},
 }
 
 ARCHITECTURES: list[str] = list(CANDIDATES)

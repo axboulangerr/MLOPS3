@@ -85,7 +85,7 @@ def predict_image(image, settings: Settings | None = None) -> dict:
     else:
         from app.services.preprocessing import preprocess_pil
 
-        inp = preprocess_pil(image, (s.image_height, s.image_width))
+        inp = preprocess_pil(image, (s.image_height, s.image_width), keep_scale=pre == "fish_crop_inv")
     x = build_transform(False, s, preprocess=pre)(inp).unsqueeze(0)
     with torch.no_grad():
         logits = model(x)

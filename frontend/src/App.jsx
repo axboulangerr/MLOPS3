@@ -23,6 +23,7 @@ export default function App() {
 
   // Compteurs d'état de la sidebar : lots à annoter, alertes ouvertes.
   const refreshBadges = useCallback(() => {
+    api.health().then(setHealth).catch(() => setHealth({ status: 'down' }))
     Promise.allSettled([api.annotationPlan(), api.alerts()]).then(([plan, alerts]) => {
       const toAnnotate = plan.status === 'fulfilled'
         ? Object.values(plan.value.lots).filter((l) => l.decision === 'to_annotate').length
@@ -36,7 +37,6 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    api.health().then(setHealth).catch(() => setHealth({ status: 'down' }))
     refreshBadges()
     const t = setInterval(refreshBadges, 30000)
     const onHash = () => setView(location.hash.slice(1).split('/')[0] || 'lots')
@@ -65,7 +65,7 @@ export default function App() {
             {health?.status === 'down'
               ? 'API injoignable'
               : champ
-                ? `Champion : ${cnnName(champ.architecture)} · F1 ${pct(champ.val_mean_f1)}`
+                ? `Champion : ${cnnName(champ.architecture)}${champ.version ? ` v${champ.version}` : ''} · F1 ${pct(champ.val_mean_f1)}`
                 : 'Pas encore de modèle champion'}
           </span>
         </header>

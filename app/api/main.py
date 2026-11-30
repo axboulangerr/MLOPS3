@@ -23,7 +23,7 @@ def health() -> HealthResponse:
     champ = get_champion()
     return HealthResponse(
         status="ok",
-        champion={k: champ[k] for k in ("id", "architecture", "val_mean_f1", "mlflow_version")} if champ else None,
+        champion={k: champ[k] for k in ("id", "architecture", "version", "val_mean_f1", "mlflow_version")} if champ else None,
     )
 
 

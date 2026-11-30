@@ -138,7 +138,8 @@ def fit_model(arch: str, train_rows: list[dict], hp: dict, settings: Settings | 
     _seed_everything(s.seed)
     pre = hp.get("preprocess", "rgb")
     model = build_model(arch, in_channels=1 if pre != "rgb" else 3, preprocess=pre)
-    tf = build_transform(True, s, strong=hp.get("augment") == "strong", preprocess=pre)
+    tf = build_transform(True, s, strong=hp.get("augment") == "strong", preprocess=pre,
+                         augment=hp.get("augment") != "none")
     loader = DataLoader(FishDataset(train_rows, tf, preprocess=pre, settings=s), batch_size=hp["batch_size"],
                         shuffle=True)
     if hasattr(model, "backbone") and hasattr(model, "heads"):
@@ -149,7 +150,8 @@ def fit_model(arch: str, train_rows: list[dict], hp: dict, settings: Settings | 
     else:  # modèle d'un seul bloc (ex. cnn5_oeil_dents) : un seul taux d'apprentissage
         params = [{"params": model.parameters(), "lr": hp["lr"]}]
     opt = torch.optim.AdamW(params, weight_decay=hp["weight_decay"])
-    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(1, hp["epochs"]))
+    sched = (torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(1, hp["epochs"]))
+             if hp.get("scheduler", "cosine") == "cosine" else None)
     loss_fn = nn.CrossEntropyLoss(label_smoothing=hp.get("label_smoothing", 0.0))
     for epoch in range(hp["epochs"]):
         model.train()
@@ -162,7 +164,8 @@ def fit_model(arch: str, train_rows: list[dict], hp: dict, settings: Settings | 
             opt.step()
             total += float(loss) * len(x)
             n += len(x)
-        sched.step()
+        if sched:
+            sched.step()
         train_loss = total / max(n, 1)
         log.info("%s epoch %d/%d loss=%.4f", arch, epoch + 1, hp["epochs"], train_loss)
         if on_epoch:
@@ -173,10 +176,13 @@ def fit_model(arch: str, train_rows: list[dict], hp: dict, settings: Settings | 
 def describe_config(hp: dict) -> str:
     """Libellé lisible de la configuration d'entraînement (affiché à côté du numéro de version)."""
     pre = hp.get("preprocess", "rgb")
-    parts = ["couleur" if pre == "rgb" else "niveaux de gris" if pre == "gray" else "noir et blanc recadré"]
+    parts = ["couleur" if pre == "rgb" else "niveaux de gris" if pre == "gray"
+             else "recadré inversé" if pre == "fish_crop_inv" else "noir et blanc recadré"]
     parts.append(f"{hp['epochs']} époques")
     if hp.get("augment") == "strong":
         parts.append("augmentation forte")
+    elif hp.get("augment") == "none":
+        parts.append("sans augmentation")
     return " · ".join(parts)
 
 

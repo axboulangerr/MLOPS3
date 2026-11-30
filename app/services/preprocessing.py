@@ -33,7 +33,20 @@ def resize_with_padding(gray: np.ndarray, target_size: tuple[int, int], fill: in
     return canvas
 
 
-def preprocess_fish_array(img_bgr: np.ndarray, target_size: tuple[int, int], margin: int = 5) -> np.ndarray:
+def center_on_canvas(gray: np.ndarray, target_size: tuple[int, int], fill: int = 255) -> np.ndarray:
+    """Centre l'image sur un fond blanc sans la redimensionner (taille réelle du poisson conservée)."""
+    th, tw = target_size
+    h, w = min(gray.shape[0], th), min(gray.shape[1], tw)
+    canvas = np.full((th, tw), fill, dtype=np.uint8)
+    y0, x0 = (th - h) // 2, (tw - w) // 2
+    canvas[y0:y0 + h, x0:x0 + w] = gray[:h, :w]
+    return canvas
+
+
+def preprocess_fish_array(img_bgr: np.ndarray, target_size: tuple[int, int], margin: int = 5,
+                          keep_scale: bool = False) -> np.ndarray:
+    """keep_scale=True : recette du notebook de l'équipe (centrage sans redimensionnement)."""
+    fit = center_on_canvas if keep_scale else resize_with_padding
     gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
 
     _, binary = cv2.threshold(gray, 220, 255, cv2.THRESH_BINARY_INV)
@@ -46,7 +59,7 @@ def preprocess_fish_array(img_bgr: np.ndarray, target_size: tuple[int, int], mar
              if cv2.boundingRect(c)[2] < w - 10 and cv2.contourArea(c) > 500]
 
     if not valid:
-        return resize_with_padding(gray, target_size)
+        return fit(gray, target_size)
 
     mask = np.zeros_like(gray)
     cv2.drawContours(mask, valid, -1, 255, -1)
@@ -58,17 +71,19 @@ def preprocess_fish_array(img_bgr: np.ndarray, target_size: tuple[int, int], mar
     x0, y0 = max(x - margin, 0), max(y - margin, 0)
     x1, y1 = min(x + bw + margin, w), min(y + bh + margin, h)
     cropped = extracted[y0:y1, x0:x1]
-    return resize_with_padding(cropped, target_size)
+    return fit(cropped, target_size)
 
 
-def preprocess_fish_image(image_path: str, target_size: tuple[int, int], margin: int = 5) -> np.ndarray:
+def preprocess_fish_image(image_path: str, target_size: tuple[int, int], margin: int = 5,
+                          keep_scale: bool = False) -> np.ndarray:
     img = cv2.imread(str(image_path))
     if img is None:
         raise FileNotFoundError(image_path)
-    return preprocess_fish_array(img, target_size, margin)
+    return preprocess_fish_array(img, target_size, margin, keep_scale)
 
 
-def preprocess_pil(image: Image.Image, target_size: tuple[int, int], margin: int = 5) -> Image.Image:
+def preprocess_pil(image: Image.Image, target_size: tuple[int, int], margin: int = 5,
+                   keep_scale: bool = False) -> Image.Image:
     """Même prétraitement pour une image PIL (upload via l'API)."""
     bgr = cv2.cvtColor(np.asarray(image.convert("RGB")), cv2.COLOR_RGB2BGR)
-    return Image.fromarray(preprocess_fish_array(bgr, target_size, margin), mode="L")
+    return Image.fromarray(preprocess_fish_array(bgr, target_size, margin, keep_scale), mode="L")

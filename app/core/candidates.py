@@ -13,9 +13,10 @@ SCRATCH_DEFAULTS = {
     "weight_decay": 5e-4,
     "label_smoothing": 0.1,
     "augment": "strong",
-    # Noir et blanc, poisson isolé et recadré, redimensionné avec marges blanches
-    # (app/services/preprocessing.py, identique à l'entraînement et à l'inférence).
-    "preprocess": "fish_gray_crop_v1",
+    # Images couleur d'origine. Le prétraitement noir et blanc + recadrage
+    # (app/services/preprocessing.py, "fish_gray_crop_v1") a été essayé en v2 : moins bon
+    # sur les 3 CNN mesurés (F1 0,65/0,70/0,64 contre 0,72/0,73/0,65), donc retiré.
+    "preprocess": "rgb",
 }
 
 CANDIDATES: dict[str, dict] = {

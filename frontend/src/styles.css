@@ -140,3 +140,4 @@ select, input[type='file'] { font: inherit; padding: 6px 8px; border: 1px solid 
 
 /* Versions de modèles */
 .version { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 4px; background: var(--accent-soft); color: var(--accent-strong); font-size: 11.5px; font-weight: 600; font-family: var(--mono); }
+.nowrap { white-space: nowrap; }

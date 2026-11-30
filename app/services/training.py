@@ -167,20 +167,45 @@ def fit_model(arch: str, train_rows: list[dict], hp: dict, settings: Settings | 
     return model
 
 
+def describe_config(hp: dict) -> str:
+    """Libellé lisible de la configuration d'entraînement (affiché à côté du numéro de version)."""
+    parts = ["couleur" if hp.get("preprocess", "rgb") == "rgb" else "noir et blanc"]
+    parts.append(f"{hp['epochs']} époques")
+    if hp.get("augment") == "strong":
+        parts.append("augmentation forte")
+    return " · ".join(parts)
+
+
+def next_model_version(arch: str, settings: Settings) -> int:
+    with get_conn(settings.db_path) as conn:
+        row = conn.execute("SELECT MAX(version) FROM models WHERE architecture=?", (arch,)).fetchone()
+    return (row[0] or 0) + 1
+
+
+def lots_breakdown(rows: list[dict]) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for r in rows:
+        out[r["lot"]] = out.get(r["lot"], 0) + 1
+    return dict(sorted(out.items()))
+
+
 def train_architecture(arch: str, training_run_id: int, version: str, settings: Settings | None = None) -> dict:
     import torch
 
     s = settings or get_settings()
     train_rows, val_rows = labeled_rows("train", s), labeled_rows("val", s)
     hp = hparams_for(arch, s)
+    model_version = next_model_version(arch, s)
+    config = describe_config(hp)
 
     mlflow = _mlflow()
-    run_ctx = mlflow.start_run(run_name=f"{arch}-{version}") if mlflow else None
+    run_ctx = mlflow.start_run(run_name=f"{arch}-v{model_version}") if mlflow else None
     mlflow_run_id = run_ctx.info.run_id if run_ctx else None
     t0 = time.time()
     try:
         if mlflow:
-            mlflow.set_tags({"architecture": arch, "dataset_version": version, "training_run_id": training_run_id})
+            mlflow.set_tags({"architecture": arch, "model_version": model_version, "config": config,
+                             "dataset_version": version, "training_run_id": training_run_id})
             mlflow.log_params({
                 "architecture": arch, **hp, "image_size": f"{s.image_height}x{s.image_width}",
                 "n_train": len(train_rows), "n_val": len(val_rows), "pretrained": os.getenv("PRETRAINED", "1"),
@@ -193,7 +218,7 @@ def train_architecture(arch: str, training_run_id: int, version: str, settings: 
 
         ckpt_dir = s.models_dir / version
         ckpt_dir.mkdir(parents=True, exist_ok=True)
-        ckpt_path = ckpt_dir / f"{arch}.pt"
+        ckpt_path = ckpt_dir / f"{arch}_v{model_version}.pt"
         torch.save({"architecture": arch, "state_dict": model.state_dict(), "dataset_version": version,
                     "preprocess": model.preprocess, "in_channels": 1 if model.preprocess != "rgb" else 3,
                     "metrics": metrics, "image_size": [s.image_height, s.image_width]}, ckpt_path)
@@ -211,16 +236,19 @@ def train_architecture(arch: str, training_run_id: int, version: str, settings: 
 
     with get_conn(s.db_path) as conn:
         cur = conn.execute(
-            """INSERT INTO models(training_run_id, architecture, mlflow_run_id, checkpoint_path, dataset_version,
-                   val_mean_f1, val_exact_match, metrics_json, train_seconds, created_at)
-               VALUES (?,?,?,?,?,?,?,?,?,?)""",
-            (training_run_id, arch, mlflow_run_id, str(ckpt_path), version, metrics["mean_f1"],
-             metrics["exact_match"], json.dumps(metrics), train_seconds, utcnow()),
+            """INSERT INTO models(training_run_id, architecture, version, config, mlflow_run_id, checkpoint_path,
+                   dataset_version, val_mean_f1, val_exact_match, metrics_json, train_seconds, n_train, n_val,
+                   train_lots, created_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (training_run_id, arch, model_version, config, mlflow_run_id, str(ckpt_path), version,
+             metrics["mean_f1"], metrics["exact_match"], json.dumps(metrics), train_seconds, len(train_rows),
+             len(val_rows), json.dumps(lots_breakdown(train_rows)), utcnow()),
         )
         model_id = cur.lastrowid
     log.info("%s terminé : mean_f1=%.4f exact=%.4f (%.0fs)", arch, metrics["mean_f1"], metrics["exact_match"],
              train_seconds)
-    return {"model_id": model_id, "architecture": arch, "mlflow_run_id": mlflow_run_id,
+    return {"model_id": model_id, "architecture": arch, "version": model_version, "config": config,
+            "n_train": len(train_rows), "n_val": len(val_rows), "mlflow_run_id": mlflow_run_id,
             "val_mean_f1": metrics["mean_f1"], "val_exact_match": metrics["exact_match"],
             "checkpoint_path": str(ckpt_path)}
 

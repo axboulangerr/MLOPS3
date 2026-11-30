@@ -24,7 +24,7 @@ export default function ModelsView() {
                   {m.version ? <span className="version">v{m.version}</span> : null}
                   {m.is_champion ? <span className="tag">champion</span> : null}
                 </td>
-                <td className="small">{m.config || '—'}</td>
+                <td className="small nowrap">{m.config || '—'}</td>
                 <td className="n" title={lotsTitle(m)}>
                   {m.n_train != null ? <><strong>{m.n_train}</strong> <span className="small">+ {m.n_val} val</span></> : '—'}
                 </td>

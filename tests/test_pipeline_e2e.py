@@ -43,6 +43,9 @@ def test_full_pipeline(env):
     assert r0["pred"]["n_predicted"] == 60
     champ = get_champion()
     assert champ and champ["architecture"] in {"cnn1_vgg", "cnn4_inception"}
+    assert champ["version"] == 1 and champ["config"].startswith("couleur")
+    assert champ["n_train"] + champ["n_val"] == 60 and '"lot0"' in champ["train_lots"]
+    assert champ["checkpoint_path"].endswith("_v1.pt")
 
     r2 = run_lot("lot2", ["cnn1_vgg"])
     assert not r2["plan"]["train"]  # aucune nouvelle étiquette : pas de réentraînement

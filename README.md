@@ -1,1 +1,136 @@
-# MLOPS3
+# Léviathan : pipeline MLOps de classification d'attributs de poissons
+
+Chaque dessin de poisson (`app/data/lotN/*.png`, 260×160) est annoté selon 7 attributs morphologiques
+(`labels.csv`) :
+
+| Attribut | Classes |
+|---|---|
+| `scale_type` | 4 |
+| `tail_type` | 6 |
+| `dorsal_type`, `wing_type`, `pelvic_type`, `eye_type`, `has_teeth` | 2 |
+
+**Déposer un dossier `lotN/` dans `app/data` lance automatiquement toute la pipeline.**
+Il en va de même quand on dépose un `labels.csv` dans un lot existant.
+
+## Démarrage
+
+```bash
+cp .env.example .env
+make up            # ou : docker compose up -d --build
+```
+
+Le premier build prend quelques minutes : il installe PyTorch CPU et télécharge les poids ImageNet dans l'image.
+
+| Service | URL | Identifiants |
+|---|---|---|
+| Airflow | http://localhost:8080 | admin / admin |
+| MLflow | http://localhost:5001 | — |
+| Grafana | http://localhost:3000 | admin / admin |
+| Front (lots, images, modèles, drift) | http://localhost:8088 | — |
+| API FastAPI | http://localhost:8000/docs | — |
+
+Au démarrage, le DAG `lot_watcher` trouve `lot0`, `lot1` et `lot2` et lance une exécution de
+`fish_mlops_pipeline` par lot. Les exécutions passent une par une (`max_active_runs=1`).
+
+## Architecture (cf. schéma)
+
+```
+app/data/lotN/  ──(lot_watcher, toutes les minutes)──▶  fish_mlops_pipeline(conf={"lot": "lotN"})
+
+reception_images ─┬─▶ stockage_caracteristiques_sqlite ─▶ comparaison_semantique ─▶ demande_annotations_prof
+                  │      (ResNet-18 gelé → embeddings 512-d en SQLite)  (An vs Nn)
+                  └─▶ preparer_entrainement ─▶ train_cnn1_simple ─────────┐
+                                             ├▶ train_cnn2_resnet18 ──────┤ MLflow (params, métriques, modèle)
+                                             ├▶ train_cnn3_mobilenet_v3 ──┤
+                                             └▶ train_cnn4_efficientnet ──┘
+                                                       ▼
+                                   enregistrement_modeles_sqlite ─▶ choix_meilleur_modele (alias MLflow « champion »)
+                                                       ▼
+                                   inference_production ─▶ evidently_drift ─┬▶ publication_grafana
+                                                                            └▶ alerte_drift ──┐
+                                                                                              │
+     demande d'annotation ◀──────────────────────────────────────────────────────────────────┘
+     le prof dépose labels.csv (ou annote dans le front) ─▶ lot_watcher ─▶ reception_images   (boucle « Alerte Drift »)
+```
+
+| Bloc du schéma | Implémentation |
+|---|---|
+| Arrivée dataset | `airflow/dags/lot_watcher_dag.py` + `app/services/lots.py` : empreinte (images + `labels.csv`) ; on attend que la copie soit finie (`LOT_STABLE_SECONDS`) |
+| Réception des images | `app/services/ingestion.py` : validation PIL, sha256, split train/val déterministe, lecture et contrôle de `labels.csv` |
+| Stockage du DC SQLite + CNN de caractéristiques | `app/services/features.py` : embeddings ResNet-18 ImageNet + statistiques d'image dans `image_features` |
+| Comparaison sémantique An / Nn | `app/services/similarity.py` : similarité cosinus au plus proche voisin connu ; seuil de nouveauté = quantile 5 % des similarités internes à An |
+| Demander au prof les annotations | `app/services/annotation.py` : table `annotation_requests` + `app/data/lotN/annotations_request.csv`, les images les plus nouvelles en premier |
+| CNN 1-4 | `app/models/cnn.py` : petit CNN maison, ResNet-18, MobileNetV3-Small, EfficientNet-B0, avec une tête par attribut. Entraînement dans `app/services/training.py` |
+| MLflow | serveur `mlflow` (backend SQLite, artefacts servis) : un run par CNN |
+| Enregistrement des modèles dans la BDD SQLite | table `models` : checkpoint, F1 macro par attribut, run MLflow |
+| Choix du meilleur modèle | `app/services/selection.py` : les 4 candidats **et le champion en place** sont évalués sur la même validation. Le gagnant est enregistré dans le Model Registry avec l'alias `champion` |
+| Inférence / Prédiction en production | `app/services/inference.py` (lot entier, table `predictions`, avec confiance) + API `POST /predict` |
+| Evidently IA | `app/services/drift.py` : `DataDriftPreset` sur les stats d'image, la PCA des embeddings et les prédictions/confiances du champion. Rapport HTML dans `storage/reports/` |
+| Grafana | datasource SQLite et dashboard « Léviathan » provisionnés (`grafana/`) |
+| Alerte Drift → Réception | `raise_drift_alert` : table `alerts` + webhook optionnel (`ALERT_WEBHOOK_URL`) + nouvelle demande d'annotation. Le `labels.csv` du prof relance la pipeline, qui réentraîne |
+
+Le réentraînement n'a lieu que si les données étiquetées ont changé (`dataset_version`).
+Un lot non étiqueté passe donc par la prédiction et le drift, sans réentraînement.
+Pour forcer : `make trigger LOT=lot0`, ou un déclenchement manuel avec `{"lot": "lot0", "force_retrain": true}`.
+
+## Plan d'annotation (budget de 500 images)
+
+On peut faire annoter 500 images au total, hors lot0, réparties sur une vingtaine de lots. On choisit
+**combien** d'images annoter dans un lot, pas **lesquelles**. `app/services/annotation_plan.py` fixe ce
+nombre lot par lot ; la page **Lots** l'affiche et `app/data/<lot>/annotations_request.csv` le transmet
+au professeur (`lot, images_a_annoter, priorite, …`).
+
+1. Les images déjà annotées forment l'ensemble couvert. Une image est **nouvelle** si aucune image
+   couverte ne lui ressemble (embeddings CNN, même seuil que la comparaison sémantique).
+2. Taille d'échantillon : on simule des tirages aléatoires d'images (on ne les choisit pas) et on retient
+   le plus petit nombre k qui couvre `COVERAGE_TARGET` (90 %) des images nouvelles du lot dans 80 % des
+   tirages. Un lot homogène demande donc peu d'images, même s'il est entièrement nouveau.
+3. Glouton : on sert d'abord le lot qui couvre le plus d'images nouvelles par image annotée, s'il a au
+   moins `NOVELTY_MIN_SHARE` (25 %) d'images nouvelles. Ses images comptent ensuite comme couvertes, puis
+   on réévalue les autres lots : deux lots semblables ne sont pas annotés deux fois.
+4. Si le budget restant est inférieur à k, on alloue ce qui reste (au moins `MIN_IMAGES_PER_LOT`),
+   sinon le lot passe « en attente ».
+
+| Statut | Sens |
+|---|---|
+| Annoté | images annotées, plus rien d'utile à ajouter (lot0 hors budget) |
+| À annoter · n°k | nombre d'images à faire annoter, par ordre de priorité |
+| Pas besoin | déjà couvert par les lots annotés ou prévus |
+| En attente (budget) | nouveau, mais le budget restant est épuisé |
+| Analyse en cours | caractéristiques CNN pas encore calculées |
+
+Un lot partiellement annoté est réévalué : s'il reste des images nouvelles non couvertes, le plan en
+redemande quelques-unes. Réglages dans `.env` : `ANNOTATION_BUDGET`, `ANNOTATION_FREE_LOTS`,
+`EXPECTED_LOTS`, `NOVELTY_MIN_SHARE`, `COVERAGE_TARGET`, `MIN_IMAGES_PER_LOT`.
+
+## Arborescence
+
+```
+airflow/dags/          lot_watcher_dag.py, fish_pipeline_dag.py
+app/core/              config (variables d'env), schéma SQLite, attributs
+app/models/            les 4 CNN + extracteur de caractéristiques
+app/services/          une étape du schéma par module
+app/schemas/           modèles Pydantic de l'API
+app/api/               FastAPI (lots, annotations, modèles, prédiction, monitoring)
+app/data/lotN/         lots d'images (+ labels.csv quand ils sont annotés)
+frontend/              React/Vite : lots (plan d'annotation, similarité), images, modèles, drift
+grafana/               provisioning + dashboard (régénérable : make dashboard)
+docker/                images Airflow (torch CPU) et API
+storage/               mlops.db, checkpoints, rapports Evidently, données MLflow (non versionné)
+tests/                 pytest, dont un test de bout en bout de la pipeline
+```
+
+## Ajouter un lot
+
+1. Copier le dossier : `cp -r ~/nouveau_lot app/data/lot3`.
+2. Moins d'une minute plus tard, `lot_watcher` déclenche `fish_mlops_pipeline` (visible dans Airflow).
+3. Si le lot n'a pas de `labels.csv` : prédictions du champion, rapport de drift et demande d'annotation
+   (`app/data/lot3/annotations_request.csv`, à compléter puis renommer en `labels.csv`).
+4. Quand le `labels.csv` est déposé, la pipeline repart : réentraînement des 4 CNN, puis nouveau
+   champion s'il est meilleur.
+
+## Tests
+
+```bash
+make venv && make test
+```

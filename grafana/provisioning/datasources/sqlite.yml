@@ -1,0 +1,10 @@
+apiVersion: 1
+datasources:
+  - name: MLOps SQLite
+    type: frser-sqlite-datasource
+    uid: mlops-sqlite
+    access: proxy
+    isDefault: true
+    editable: false
+    jsonData:
+      path: /var/lib/mlops/mlops.db

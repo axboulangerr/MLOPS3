@@ -1,0 +1,10 @@
+# API de production (torch / torchvision installés depuis l'index CPU, cf. docker/api.Dockerfile)
+fastapi==0.115.5
+uvicorn[standard]==0.32.1
+python-multipart==0.0.17
+pydantic>=2.5,<3
+numpy>=1.26,<2.0
+pandas>=2.1,<2.3
+pillow>=10.0
+scikit-learn==1.5.2
+opencv-python-headless==4.10.0.84

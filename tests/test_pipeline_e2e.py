@@ -1,0 +1,58 @@
+"""Enchaîne toutes les étapes du DAG sur un petit échantillon (sans Airflow ni MLflow)."""
+from __future__ import annotations
+
+import pytest
+
+pytest.importorskip("torch")
+
+from app.core.database import get_conn  # noqa: E402
+from app.services.annotation import request_annotations  # noqa: E402
+from app.services.drift import detect_drift, raise_drift_alert  # noqa: E402
+from app.services.features import extract_lot_features  # noqa: E402
+from app.services.inference import predict_lot  # noqa: E402
+from app.services.ingestion import ingest_lot  # noqa: E402
+from app.services.selection import get_champion, select_best_model  # noqa: E402
+from app.services.similarity import semantic_comparison  # noqa: E402
+from app.services.training import prepare_training, train_architecture  # noqa: E402
+from tests.conftest import copy_lot  # noqa: E402
+
+
+def run_lot(lot, archs):
+    ingest_lot(lot)
+    extract_lot_features(lot)
+    comp = semantic_comparison(lot)
+    annot = request_annotations(lot)
+    plan = prepare_training(lot)
+    if plan["train"]:
+        for a in archs:
+            train_architecture(a, plan["training_run_id"], plan["dataset_version"])
+    sel = select_best_model(plan.get("training_run_id") if plan["train"] else None)
+    pred = predict_lot(lot)
+    drift = detect_drift(lot)
+    alert = raise_drift_alert(drift)
+    return dict(comp=comp, annot=annot, plan=plan, sel=sel, pred=pred, drift=drift, alert=alert)
+
+
+def test_full_pipeline(env):
+    copy_lot("lot0", env.data_dir, 60, with_labels=True)
+    copy_lot("lot2", env.data_dir, 20, with_labels=False)
+
+    r0 = run_lot("lot0", ["cnn1_vgg", "cnn4_inception"])
+    assert r0["plan"]["train"] and r0["sel"]["changed"]
+    assert r0["annot"]["n_requested"] == 0
+    assert r0["pred"]["n_predicted"] == 60
+    champ = get_champion()
+    assert champ and champ["architecture"] in {"cnn1_vgg", "cnn4_inception"}
+
+    r2 = run_lot("lot2", ["cnn1_vgg"])
+    assert not r2["plan"]["train"]  # aucune nouvelle étiquette : pas de réentraînement
+    assert r2["annot"]["n_requested"] == 20  # le prof doit annoter le lot
+    assert r2["pred"]["n_predicted"] == 20
+    assert r2["comp"]["reference_size"] == 60
+    assert "drift_share" in r2["drift"]
+    assert (env.data_dir / "lot2" / "annotations_request.csv").exists()
+
+    with get_conn(env.db_path) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM predictions").fetchone()[0] == 80 * 7
+        assert conn.execute("SELECT COUNT(*) FROM drift_reports").fetchone()[0] == 1
+        assert conn.execute("SELECT COUNT(*) FROM image_features").fetchone()[0] == 80

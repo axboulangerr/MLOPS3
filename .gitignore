@@ -1,0 +1,30 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+.pytest_cache/
+.ruff_cache/
+storage/*
+!storage/.gitkeep
+logs/*
+!logs/.gitkeep
+frontend/node_modules/
+frontend/dist/
+app/data/*/annotations_request.csv
+docker/certs/*.crt
+.airflow/
+.run/
+.venv-airflow/
+.pytest_cache/
+.ruff_cache/
+# Outils personnels (assistants IA, design) : hors projet
+.agent/
+.agents/
+.agents copy/
+.claude copy/
+.gemini/
+.opencode/
+.pi/
+.impeccable/
+.serena/
+.DS_Store

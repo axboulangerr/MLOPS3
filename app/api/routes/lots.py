@@ -1,0 +1,64 @@
+from __future__ import annotations
+
+from fastapi import APIRouter, HTTPException
+
+from app.core.attributes import ATTRIBUTE_NAMES
+from app.core.database import get_conn
+
+router = APIRouter(tags=["lots"])
+
+
+@router.get("/lots")
+def list_lots() -> list[dict]:
+    with get_conn() as conn:
+        return [dict(r) for r in conn.execute(
+            """SELECT l.*,
+                      (SELECT COUNT(*) FROM annotation_requests a WHERE a.lot=l.name AND a.status='pending')
+                          AS pending_annotations,
+                      (SELECT COUNT(*) FROM semantic_comparisons c WHERE c.lot=l.name AND c.is_novel=1) AS n_novel,
+                      (SELECT d.drift_share FROM drift_reports d WHERE d.lot=l.name ORDER BY d.id DESC LIMIT 1)
+                          AS drift_share,
+                      (SELECT d.dataset_drift FROM drift_reports d WHERE d.lot=l.name ORDER BY d.id DESC LIMIT 1)
+                          AS dataset_drift
+               FROM lots l ORDER BY l.name""")]
+
+
+@router.get("/lots/annotation-plan")
+def annotation_plan() -> dict:
+    from app.services.annotation_plan import plan_annotations
+
+    return plan_annotations()
+
+
+@router.get("/lots/similarity")
+def lots_similarity() -> dict:
+    from app.services.similarity import lot_similarity_matrix
+
+    return lot_similarity_matrix()
+
+
+@router.get("/lots/{lot}/images")
+def lot_images(lot: str) -> list[dict]:
+    with get_conn() as conn:
+        champ = conn.execute("SELECT id FROM models WHERE is_champion=1 LIMIT 1").fetchone()
+        rows = [dict(r) for r in conn.execute(
+            """SELECT i.id, i.filename, i.split, i.labeled, {cols}, c.max_similarity, c.is_novel,
+                      a.priority, a.status AS annotation_status
+               FROM images i
+               LEFT JOIN semantic_comparisons c ON c.image_id=i.id
+               LEFT JOIN annotation_requests a ON a.image_id=i.id
+               WHERE i.lot=? ORDER BY COALESCE(a.priority, 0) DESC, i.filename""".format(
+                cols=", ".join(f"i.{a}" for a in ATTRIBUTE_NAMES)), (lot,))]
+        if not rows:
+            raise HTTPException(404, f"lot {lot} inconnu")
+        preds: dict[int, dict] = {}
+        if champ:
+            for p in conn.execute(
+                """SELECT p.image_id, p.attribute, p.predicted, p.confidence FROM predictions p
+                   JOIN images i ON i.id=p.image_id WHERE i.lot=? AND p.model_id=?""", (lot, champ["id"])):
+                preds.setdefault(p["image_id"], {})[p["attribute"]] = {"value": p["predicted"],
+                                                                      "confidence": p["confidence"]}
+    for r in rows:
+        r["labels"] = {a: r.pop(a) for a in ATTRIBUTE_NAMES}
+        r["predictions"] = preds.get(r["id"])
+    return rows

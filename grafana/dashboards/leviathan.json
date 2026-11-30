@@ -1,0 +1,728 @@
+{
+  "uid": "leviathan",
+  "title": "Léviathan — production & drift",
+  "timezone": "browser",
+  "refresh": "30s",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "tags": [
+    "mlops"
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Champion — F1 macro moyen (val)",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mlops-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mlops-sqlite"
+          },
+          "refId": "A",
+          "queryText": "SELECT val_mean_f1 AS f1 FROM models WHERE is_champion=1",
+          "rawQueryText": "SELECT val_mean_f1 AS f1 FROM models WHERE is_champion=1",
+          "queryType": "table"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#59626e",
+                "value": null
+              }
+            ]
+          },
+          "unit": "percentunit",
+          "decimals": 1
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Champion — architecture",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mlops-sqlite"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mlops-sqlite"
+          },
+          "refId": "A",
+          "queryText": "SELECT architecture FROM models WHERE is_champion=1",
+          "rawQueryText": "SELECT architecture FROM models WHERE is_champion=1",
+          "queryType": "table"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#59626e",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "Lots traités",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mlops-sqlite"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mlops-sqlite"
+          },
+          "refId": "A",
+          "queryText": "SELECT COUNT(*) AS n FROM lots",
+          "rawQueryText": "SELECT COUNT(*) AS n FROM lots",
+          "queryType": "table"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#59626e",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "Images en base",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mlops-sqlite"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mlops-sqlite"
+          },
+          "refId": "A",
+          "queryText": "SELECT COUNT(*) AS n FROM images",
+          "rawQueryText": "SELECT COUNT(*) AS n FROM images",
+          "queryType": "table"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#59626e",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Annotations demandées au prof",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mlops-sqlite"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mlops-sqlite"
+          },
+          "refId": "A",
+          "queryText": "SELECT COUNT(*) AS n FROM annotation_requests WHERE status='pending'",
+          "rawQueryText": "SELECT COUNT(*) AS n FROM annotation_requests WHERE status='pending'",
+          "queryType": "table"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#59626e",
+                "value": null
+              },
+              {
+                "color": "#e8a33d",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "Alertes drift",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mlops-sqlite"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mlops-sqlite"
+          },
+          "refId": "A",
+          "queryText": "SELECT COUNT(*) AS n FROM alerts WHERE kind='data_drift' AND acknowledged=0",
+          "rawQueryText": "SELECT COUNT(*) AS n FROM alerts WHERE kind='data_drift' AND acknowledged=0",
+          "queryType": "table"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#2e7d32",
+                "value": null
+              },
+              {
+                "color": "#d61019",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "title": "Lots",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mlops-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mlops-sqlite"
+          },
+          "refId": "A",
+          "queryText": "SELECT l.name AS lot, l.status, l.n_images AS images, l.n_labeled AS etiquetees,\n  (SELECT COUNT(*) FROM semantic_comparisons c WHERE c.lot=l.name AND c.is_novel=1) AS nouvelles,\n  (SELECT ROUND(AVG(c.max_similarity),3) FROM semantic_comparisons c WHERE c.lot=l.name) AS sim_moy_An,\n  (SELECT d.drift_share FROM drift_reports d WHERE d.lot=l.name ORDER BY d.id DESC LIMIT 1) AS part_colonnes_drift,\n  (SELECT d.dataset_drift FROM drift_reports d WHERE d.lot=l.name ORDER BY d.id DESC LIMIT 1) AS drift,\n  l.updated_at AS maj\nFROM lots l ORDER BY l.name",
+          "rawQueryText": "SELECT l.name AS lot, l.status, l.n_images AS images, l.n_labeled AS etiquetees,\n  (SELECT COUNT(*) FROM semantic_comparisons c WHERE c.lot=l.name AND c.is_novel=1) AS nouvelles,\n  (SELECT ROUND(AVG(c.max_similarity),3) FROM semantic_comparisons c WHERE c.lot=l.name) AS sim_moy_An,\n  (SELECT d.drift_share FROM drift_reports d WHERE d.lot=l.name ORDER BY d.id DESC LIMIT 1) AS part_colonnes_drift,\n  (SELECT d.dataset_drift FROM drift_reports d WHERE d.lot=l.name ORDER BY d.id DESC LIMIT 1) AS drift,\n  l.updated_at AS maj\nFROM lots l ORDER BY l.name",
+          "queryType": "table"
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "part_colonnes_drift"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 1
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#2e7d32",
+                      "value": null
+                    },
+                    {
+                      "color": "#d61019",
+                      "value": 0.5
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "drift"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "non",
+                        "color": "#2e7d32"
+                      },
+                      "1": {
+                        "text": "DRIFT",
+                        "color": "#d61019"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "title": "Candidats du dernier entraînement (val)",
+      "type": "barchart",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mlops-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mlops-sqlite"
+          },
+          "refId": "A",
+          "queryText": "SELECT architecture, ROUND(val_mean_f1,4) AS f1_macro, ROUND(val_exact_match,4) AS exact_match\nFROM models WHERE training_run_id=(SELECT MAX(training_run_id) FROM models) ORDER BY val_mean_f1 DESC",
+          "rawQueryText": "SELECT architecture, ROUND(val_mean_f1,4) AS f1_macro, ROUND(val_exact_match,4) AS exact_match\nFROM models WHERE training_run_id=(SELECT MAX(training_run_id) FROM models) ORDER BY val_mean_f1 DESC",
+          "queryType": "table"
+        }
+      ],
+      "options": {
+        "xField": "architecture",
+        "orientation": "horizontal",
+        "showValue": "always",
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 1,
+          "unit": "percentunit",
+          "decimals": 1
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "title": "Champion — F1 macro par attribut",
+      "type": "barchart",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mlops-sqlite"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 11,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mlops-sqlite"
+          },
+          "refId": "A",
+          "queryText": "SELECT 'scale_type' AS attribut, json_extract(metrics_json,'$.f1_scale_type') AS f1 FROM models WHERE is_champion=1\nUNION ALL SELECT 'dorsal_type' AS attribut, json_extract(metrics_json,'$.f1_dorsal_type') AS f1 FROM models WHERE is_champion=1\nUNION ALL SELECT 'wing_type' AS attribut, json_extract(metrics_json,'$.f1_wing_type') AS f1 FROM models WHERE is_champion=1\nUNION ALL SELECT 'pelvic_type' AS attribut, json_extract(metrics_json,'$.f1_pelvic_type') AS f1 FROM models WHERE is_champion=1\nUNION ALL SELECT 'tail_type' AS attribut, json_extract(metrics_json,'$.f1_tail_type') AS f1 FROM models WHERE is_champion=1\nUNION ALL SELECT 'eye_type' AS attribut, json_extract(metrics_json,'$.f1_eye_type') AS f1 FROM models WHERE is_champion=1\nUNION ALL SELECT 'has_teeth' AS attribut, json_extract(metrics_json,'$.f1_has_teeth') AS f1 FROM models WHERE is_champion=1",
+          "rawQueryText": "SELECT 'scale_type' AS attribut, json_extract(metrics_json,'$.f1_scale_type') AS f1 FROM models WHERE is_champion=1\nUNION ALL SELECT 'dorsal_type' AS attribut, json_extract(metrics_json,'$.f1_dorsal_type') AS f1 FROM models WHERE is_champion=1\nUNION ALL SELECT 'wing_type' AS attribut, json_extract(metrics_json,'$.f1_wing_type') AS f1 FROM models WHERE is_champion=1\nUNION ALL SELECT 'pelvic_type' AS attribut, json_extract(metrics_json,'$.f1_pelvic_type') AS f1 FROM models WHERE is_champion=1\nUNION ALL SELECT 'tail_type' AS attribut, json_extract(metrics_json,'$.f1_tail_type') AS f1 FROM models WHERE is_champion=1\nUNION ALL SELECT 'eye_type' AS attribut, json_extract(metrics_json,'$.f1_eye_type') AS f1 FROM models WHERE is_champion=1\nUNION ALL SELECT 'has_teeth' AS attribut, json_extract(metrics_json,'$.f1_has_teeth') AS f1 FROM models WHERE is_champion=1",
+          "queryType": "table"
+        }
+      ],
+      "options": {
+        "xField": "attribut",
+        "orientation": "horizontal",
+        "showValue": "always",
+        "legend": {
+          "showLegend": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 1,
+          "unit": "percentunit",
+          "decimals": 1
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "title": "Evidently — part des colonnes en drift",
+      "type": "barchart",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mlops-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mlops-sqlite"
+          },
+          "refId": "A",
+          "queryText": "SELECT lot, drift_share FROM drift_reports d\nWHERE id=(SELECT MAX(id) FROM drift_reports d2 WHERE d2.lot=d.lot) ORDER BY lot",
+          "rawQueryText": "SELECT lot, drift_share FROM drift_reports d\nWHERE id=(SELECT MAX(id) FROM drift_reports d2 WHERE d2.lot=d.lot) ORDER BY lot",
+          "queryType": "table"
+        }
+      ],
+      "options": {
+        "xField": "lot",
+        "showValue": "always",
+        "legend": {
+          "showLegend": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 1,
+          "unit": "percentunit",
+          "decimals": 1,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#2e7d32",
+                "value": null
+              },
+              {
+                "color": "#d61019",
+                "value": 0.5
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 11,
+      "title": "Confiance moyenne du champion par lot",
+      "type": "barchart",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mlops-sqlite"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 19,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mlops-sqlite"
+          },
+          "refId": "A",
+          "queryText": "SELECT i.lot, ROUND(AVG(p.confidence),4) AS confiance\nFROM predictions p JOIN images i ON i.id=p.image_id\nWHERE p.model_id=(SELECT id FROM models WHERE is_champion=1) GROUP BY i.lot ORDER BY i.lot",
+          "rawQueryText": "SELECT i.lot, ROUND(AVG(p.confidence),4) AS confiance\nFROM predictions p JOIN images i ON i.id=p.image_id\nWHERE p.model_id=(SELECT id FROM models WHERE is_champion=1) GROUP BY i.lot ORDER BY i.lot",
+          "queryType": "table"
+        }
+      ],
+      "options": {
+        "xField": "lot",
+        "showValue": "always",
+        "legend": {
+          "showLegend": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 1,
+          "unit": "percentunit",
+          "decimals": 1
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 12,
+      "title": "Alertes drift",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mlops-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mlops-sqlite"
+          },
+          "refId": "A",
+          "queryText": "SELECT created_at AS date, lot, severity, message FROM alerts ORDER BY id DESC LIMIT 50",
+          "rawQueryText": "SELECT created_at AS date, lot, severity, message FROM alerts ORDER BY id DESC LIMIT 50",
+          "queryType": "table"
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 13,
+      "title": "Journal de la pipeline",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mlops-sqlite"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 27,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mlops-sqlite"
+          },
+          "refId": "A",
+          "queryText": "SELECT created_at AS date, lot, step, status, substr(details,1,160) AS details FROM pipeline_events ORDER BY id DESC LIMIT 100",
+          "rawQueryText": "SELECT created_at AS date, lot, step, status, substr(details,1,160) AS details FROM pipeline_events ORDER BY id DESC LIMIT 100",
+          "queryType": "table"
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    }
+  ]
+}

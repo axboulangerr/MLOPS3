@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Lance la stack sans Docker : MLflow, Airflow (webserver + scheduler), API FastAPI, front Vite.
+# Prérequis : .venv (make venv) et .venv-airflow (cf. README), npm.
+# Arrêt : scripts/stop_local.sh
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+API_PORT="${API_PORT:-8001}"
+AIRFLOW_PORT="${AIRFLOW_PORT:-8080}"
+MLFLOW_PORT="${MLFLOW_PORT:-5001}"
+FRONT_PORT="${FRONT_PORT:-8088}"
+
+[ -f .env ] && { set -a; . ./.env; set +a; }
+export PROJECT_ROOT="$ROOT" PYTHONPATH="$ROOT"
+export AIRFLOW_HOME="$ROOT/.airflow"
+export AIRFLOW__CORE__DAGS_FOLDER="$ROOT/airflow/dags"
+export AIRFLOW__CORE__LOAD_EXAMPLES=False
+export AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION=False
+export AIRFLOW__SCHEDULER__MIN_FILE_PROCESS_INTERVAL=30
+export AIRFLOW__WEBSERVER__SECRET_KEY="${AIRFLOW_SECRET_KEY:-change-me-leviathan}"
+export MLFLOW_TRACKING_URI="http://127.0.0.1:${MLFLOW_PORT}"
+# macOS : évite les plantages de fork (Objective-C / proxy système) dans les tâches Airflow
+export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES no_proxy='*'
+# En local, Airflow exécute une tâche à la fois : chaque entraînement peut prendre 6 cœurs.
+export TORCH_THREADS="${LOCAL_TORCH_THREADS:-6}"
+
+AF="$ROOT/.venv-airflow/bin"
+export PATH="$AF:$PATH"  # le scheduler lance chaque tâche via la commande `airflow`
+mkdir -p logs/local .run storage/mlflow
+
+start() { # nom, commande...
+  local name="$1"; shift
+  if [ -f ".run/$name.pid" ] && kill -0 "$(cat ".run/$name.pid")" 2>/dev/null; then
+    echo "  $name déjà lancé (pid $(cat ".run/$name.pid"))"; return
+  fi
+  nohup "$@" > "logs/local/$name.log" 2>&1 &
+  echo $! > ".run/$name.pid"
+  echo "  $name lancé (pid $!, log logs/local/$name.log)"
+}
+
+echo "Initialisation…"
+"$AF/airflow" db migrate > logs/local/init.log 2>&1
+"$AF/airflow" users create --role Admin --username "${AIRFLOW_ADMIN_USER:-admin}" \
+  --password "${AIRFLOW_ADMIN_PASSWORD:-admin}" --firstname Admin --lastname MLOps \
+  --email admin@example.org >> logs/local/init.log 2>&1 || true
+"$AF/python" -c "from app.core.database import init_db; init_db()"
+
+echo "Démarrage…"
+start mlflow "$AF/python" "$ROOT/scripts/mlflow_local.py" "$MLFLOW_PORT" "$ROOT/storage/mlflow"
+start airflow-webserver "$AF/airflow" webserver --port "$AIRFLOW_PORT"
+start airflow-scheduler "$AF/airflow" scheduler
+start api "$ROOT/.venv/bin/uvicorn" app.api.main:app --host 127.0.0.1 --port "$API_PORT"
+(cd frontend && [ -d node_modules ] || npm install --no-audit --no-fund --silent)
+start frontend bash -c "cd '$ROOT/frontend' && API_TARGET=http://127.0.0.1:$API_PORT exec npx vite --port $FRONT_PORT --host 127.0.0.1 --strictPort"
+
+cat <<MSG
+
+Airflow : http://localhost:$AIRFLOW_PORT   (admin / admin)
+MLflow  : http://localhost:$MLFLOW_PORT
+API     : http://localhost:$API_PORT/docs
+Front   : http://localhost:$FRONT_PORT
+MSG

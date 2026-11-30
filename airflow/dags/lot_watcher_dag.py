@@ -21,6 +21,9 @@ TRAIN_DAG_ID = "train_models"
     start_date=pendulum.datetime(2026, 1, 1, tz="UTC"),
     catchup=False,
     max_active_runs=1,
+    # Un passage dure quelques secondes : au-delà de 5 min il est figé (ex. blocage setproctitle sur macOS),
+    # on le tue pour que les passages suivants reprennent.
+    default_args={"execution_timeout": pendulum.duration(minutes=5)},
     tags=["mlops", "watcher"],
     doc_md=__doc__,
 )
@@ -29,8 +32,10 @@ def lot_watcher():
     def detecter_et_declencher() -> list[dict]:
         from airflow.api.common.trigger_dag import trigger_dag
 
+        from app.services.health import beat
         from app.services.lots import find_changed_lots, mark_lot_queued
 
+        beat("watcher")  # signe de vie : le site alerte si le watcher se tait plus de 3 min
         triggered = []
         for lot in find_changed_lots():
             run_id = f"{lot['lot']}__{lot['reason']}__{pendulum.now('UTC').format('YYYYMMDDTHHmmss')}"

@@ -2,17 +2,22 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from './services/api.js'
 import { cnnName, pct } from './utils/format.js'
 import Sidebar from './components/Sidebar.jsx'
-import { IconDrift, IconImages, IconLots, IconModels } from './components/icons.jsx'
+import { IconCompare, IconDrift, IconImages, IconLots, IconModels, IconReadme } from './components/icons.jsx'
 import LotsView from './components/LotsView.jsx'
 import ImagesView from './components/ImagesView.jsx'
 import ModelsView from './components/ModelsView.jsx'
+import CompareView from './components/CompareView.jsx'
 import DriftView from './components/DriftView.jsx'
+import ReadmeView from './components/ReadmeView.jsx'
+import { NotificationBell, PipelineStatus, Toasts, useModelNotifications } from './components/ModelNotifications.jsx'
 
 const VIEWS = [
   { id: 'lots', label: 'Lots', Icon: IconLots, Component: LotsView },
   { id: 'images', label: 'Images', Icon: IconImages, Component: ImagesView },
   { id: 'models', label: 'Modèles', Icon: IconModels, Component: ModelsView },
+  { id: 'performances', label: 'Performances', Icon: IconCompare, Component: CompareView },
   { id: 'drift', label: 'Drift & alertes', Icon: IconDrift, Component: DriftView },
+  { id: 'readme', label: 'README', Icon: IconReadme, Component: ReadmeView, bottom: true }, // en bas de la sidebar
 ]
 
 export default function App() {
@@ -20,6 +25,7 @@ export default function App() {
   const [health, setHealth] = useState(null)
   const [focusLot, setFocusLot] = useState(null)
   const [badges, setBadges] = useState({})
+  const notifications = useModelNotifications()
 
   // Compteurs d'état de la sidebar : lots à annoter, alertes ouvertes.
   const refreshBadges = useCallback(() => {
@@ -60,18 +66,23 @@ export default function App() {
       <Sidebar views={VIEWS} current={current.id} badges={badges} />
       <main>
         <header className="context">
-          <h1>{current.label}</h1>
-          <span className="champion">
+          <h1 key={current.id}>{current.label}</h1>
+          <span className="context-right">
+          <PipelineStatus pipeline={notifications.pipeline} />
+          <NotificationBell {...notifications} />
+          <span className={`champion${champ ? ' live' : ''}`}>
             {health?.status === 'down'
               ? 'API injoignable'
               : champ
                 ? `Champion : ${cnnName(champ.architecture)}${champ.version ? ` v${champ.version}` : ''} · F1 ${pct(champ.val_mean_f1)}`
                 : 'Pas encore de modèle champion'}
           </span>
+          </span>
         </header>
-        <section className="content">
+        <section className="content" key={current.id}>
           <Current go={go} focusLot={focusLot} />
         </section>
+        <Toasts toasts={notifications.toasts} dismiss={notifications.dismiss} />
       </main>
     </div>
   )

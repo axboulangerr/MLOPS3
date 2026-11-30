@@ -114,7 +114,7 @@ export function TrainStatus({ training }) {
 
   return (
     <div className={`train-status ${r.status}`} role="status" aria-live="polite">
-      <p>{text}</p>
+      <p>{['pending', 'queued', 'running'].includes(r.status) && <span className="live-dot" aria-hidden="true" />}{text}</p>
       {r.status === 'running' && (
         <ul className="train-steps">
           {r.requested.map((a) => {

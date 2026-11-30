@@ -220,7 +220,17 @@ def train_architecture(arch: str, training_run_id: int, version: str, settings: 
                 "architecture": arch, **hp, "image_size": f"{s.image_height}x{s.image_width}",
                 "n_train": len(train_rows), "n_val": len(val_rows), "pretrained": os.getenv("PRETRAINED", "1"),
             })
-        on_epoch = (lambda e, l: mlflow.log_metric("train_loss", l, step=e)) if mlflow else None
+        from app.services.health import beat
+
+        started = utcnow()
+        beat(f"train:{arch}", {"epoch": 0, "epochs": hp["epochs"], "started_at": started}, s)
+
+        def on_epoch(e, loss):
+            # Signe de vie à chaque époque : la page du site repère un entraînement figé ou trop long.
+            beat(f"train:{arch}", {"epoch": e + 1, "epochs": hp["epochs"], "started_at": started}, s)
+            if mlflow:
+                mlflow.log_metric("train_loss", loss, step=e)
+
         model = fit_model(arch, train_rows, hp, s, on_epoch)
 
         metrics = evaluate(model, val_rows, s)
@@ -241,6 +251,9 @@ def train_architecture(arch: str, training_run_id: int, version: str, settings: 
 
             mlflow.pytorch.log_model(model, artifact_path="model")
     finally:
+        from app.services.health import clear
+
+        clear(f"train:{arch}", s)
         if mlflow:
             mlflow.end_run()
 

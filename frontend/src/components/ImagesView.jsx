@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../services/api.js'
 import { ATTRIBUTE_LABELS, num, pct } from '../utils/format.js'
 import { Status, useLoad } from './useLoad.jsx'
+import AttentionMaps from './AttentionMaps.jsx'
 
 const PAGE = 48
 const ATTRS = Object.keys(ATTRIBUTE_LABELS)
@@ -129,6 +130,7 @@ function ImageDetail({ id, onClose }) {
                 })}
               </tbody>
             </table>
+            <AttentionMaps imageId={data.id} />
           </>
         )}
       </Status>

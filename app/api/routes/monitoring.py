@@ -44,6 +44,16 @@ def alerts(limit: int = 50) -> list[dict]:
         return [dict(r) for r in conn.execute("SELECT * FROM alerts ORDER BY id DESC LIMIT ?", (limit,))]
 
 
+@router.post("/alerts/{alert_id}/acknowledge")
+def acknowledge_alert(alert_id: int) -> dict:
+    """Marque une alerte comme traitée : elle sort du compteur de la sidebar."""
+    with get_conn() as conn:
+        cur = conn.execute("UPDATE alerts SET acknowledged=1 WHERE id=?", (alert_id,))
+    if not cur.rowcount:
+        raise HTTPException(404, "alerte inconnue")
+    return {"id": alert_id, "acknowledged": True}
+
+
 @router.get("/events")
 def events(lot: str | None = None, limit: int = 100) -> list[dict]:
     q, args = "SELECT * FROM pipeline_events", ()
@@ -51,3 +61,11 @@ def events(lot: str | None = None, limit: int = 100) -> list[dict]:
         q, args = q + " WHERE lot=?", (lot,)
     with get_conn() as conn:
         return [dict(r) for r in conn.execute(q + " ORDER BY id DESC LIMIT ?", (*args, limit))]
+
+
+@router.get("/pipeline/health")
+def pipeline_health() -> dict:
+    """État de la pipeline (watcher, entraînements en cours) : ok, slow, blocked ou unknown."""
+    from app.services.health import pipeline_health as health
+
+    return health()

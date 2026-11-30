@@ -64,3 +64,11 @@ def train_requests(limit: int = 5) -> list[dict]:
     from app.services.train_requests import list_requests
 
     return list_requests(min(max(limit, 1), 50))
+
+
+@router.get("/real-performance")
+def real_performance() -> list[dict]:
+    """Performance réelle de chaque modèle sur les lots annotés qu'il n'avait jamais vus."""
+    from app.services.real_performance import list_real_performance
+
+    return list_real_performance()

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../services/api.js'
-import { isAlertStatus, pct, statusLabel } from '../utils/format.js'
+import { isAlertStatus, isLiveStatus, pct, statusLabel } from '../utils/format.js'
 import { Status, useLoad } from './useLoad.jsx'
 import LotSimilarity from './LotSimilarity.jsx'
 
@@ -54,7 +54,10 @@ export default function LotsView({ go }) {
                         : '—'}
                     </td>
                     <td className="n">{d?.novelty_share != null ? `${pct(d.novelty_share, 0)} (${d.n_novel})` : '—'}</td>
-                    <td className={isAlertStatus(l.status) ? 'fail' : 'small'}>{statusLabel(l.status)}</td>
+                    <td className={isAlertStatus(l.status) ? 'fail' : 'small'}>
+                      {isLiveStatus(l.status) && <span className="live-dot" aria-hidden="true" />}
+                      {statusLabel(l.status)}
+                    </td>
                     <td className="n">{l.n_images}</td>
                     <td className="n">{l.n_labeled}</td>
                     <td className={`n ${l.dataset_drift ? 'fail' : ''}`}>{pct(l.drift_share, 0)}</td>

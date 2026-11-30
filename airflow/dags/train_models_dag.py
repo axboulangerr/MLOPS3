@@ -36,7 +36,8 @@ def _on_failure(context) -> None:
     start_date=pendulum.datetime(2026, 1, 1, tz="UTC"),
     catchup=False,
     max_active_runs=1,
-    default_args={"retries": 0, "on_failure_callback": _on_failure},
+    default_args={"retries": 0, "on_failure_callback": _on_failure,
+                  "execution_timeout": pendulum.duration(hours=3)},  # un entraînement figé est tué
     tags=["mlops", "entrainement"],
     doc_md=__doc__,
 )

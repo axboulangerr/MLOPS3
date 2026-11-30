@@ -1,6 +1,7 @@
 """Pipeline MLOps d'un lot d'images de poissons (schéma « AIRFLOW » du projet).
 
     reception_images ─┬─> stockage_caracteristiques_sqlite ─> comparaison_semantique ─> demande_annotations_prof
+                      ├─> evaluation_performance_reelle (annotations reçues : prédictions passées vs vérité)
                       │
                       └─> preparer_entrainement ─> train_cnn1..4 ─> enregistrement_modeles_sqlite
                                                                   └─> choix_meilleur_modele (MLflow)
@@ -46,7 +47,9 @@ def _event(lot, step, status, details=""):
     catchup=False,
     max_active_runs=1,  # un lot à la fois : SQLite + CPU partagés
     params={"lot": Param("", type="string"), "force_retrain": Param(False, type="boolean")},
-    default_args={"retries": 1, "retry_delay": pendulum.duration(seconds=30)},
+    # Durée maximale par tâche : une étape figée (Mac en veille, blocage macOS) est tuée puis relancée.
+    default_args={"retries": 1, "retry_delay": pendulum.duration(seconds=30),
+                  "execution_timeout": pendulum.duration(minutes=30)},
     tags=["mlops", "pipeline"],
     doc_md=__doc__,
 )
@@ -91,6 +94,16 @@ def fish_mlops_pipeline():
         _event(ingest["lot"], "demande_annotations", res.get("decision", "success"), res)
         return res
 
+    @task
+    def evaluation_performance_reelle(ingest: dict) -> dict:
+        from app.core.process import run_isolated
+
+        # Annotations reçues : les prédictions faites *avant* (par des modèles qui n'ont jamais vu ce lot)
+        # sont comparées à la vérité. Rien à faire si le lot n'est pas annoté.
+        res = run_isolated("app.services.real_performance:evaluate_lot", ingest["lot"])
+        _event(ingest["lot"], "performance_reelle", "success" if res["evaluated"] else "skipped", res)
+        return res
+
     # ------------------------------------------------ branche « modèles »
     @task
     def preparer_entrainement(ingest: dict, **context) -> dict:
@@ -101,7 +114,7 @@ def fish_mlops_pipeline():
         _event(ingest["lot"], "preparer_entrainement", "success" if res["train"] else "skipped", res)
         return res
 
-    @task(retries=0)
+    @task(retries=0, execution_timeout=pendulum.duration(hours=3))
     def train_cnn(arch: str, plan: dict, **context) -> dict:
         from app.core.process import run_isolated
 
@@ -186,6 +199,8 @@ def fish_mlops_pipeline():
     features = stockage_caracteristiques_sqlite(ingest)
     comparison = comparaison_semantique(ingest, features)
     demande_annotations_prof(ingest, comparison)
+
+    evaluation_performance_reelle(ingest)
 
     plan = preparer_entrainement(ingest)
     trained = [train_cnn.override(task_id=f"train_{arch}")(arch, plan) for arch in ARCHITECTURES]

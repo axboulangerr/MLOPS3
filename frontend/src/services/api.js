@@ -15,6 +15,7 @@ async function request(path, options = {}) {
 
 export const api = {
   health: () => request('/health'),
+  readmes: () => request('/readmes'),
   lots: () => request('/lots'),
   annotationPlan: () => request('/lots/annotation-plan'),
   // Prédit le lot avec le champion et renvoie le CSV (Blob) et le nom de fichier proposé par l'API.
@@ -42,6 +43,7 @@ export const api = {
     return request(`/images${q ? `?${q}` : ''}`)
   },
   imageDetail: (id) => request(`/images/${id}`),
+  attention: (id, arch, attribute) => request(`/images/${id}/attention?arch=${encodeURIComponent(arch)}&attribute=${attribute}`),
   imageUrl: (id) => `${BASE}/images/${id}/file`,
   models: () => request('/models'),
   architectures: () => request('/models/architectures'),
@@ -52,8 +54,11 @@ export const api = {
     body: JSON.stringify({ architectures }),
   }),
   trainRequests: () => request('/models/train-requests?limit=1'),
+  realPerformance: () => request('/models/real-performance'),
+  pipelineHealth: () => request('/pipeline/health'),
   drift: () => request('/drift'),
   driftReportUrl: (id) => `${BASE}/drift/${id}/report`,
   alerts: () => request('/alerts'),
+  acknowledgeAlert: (id) => request(`/alerts/${id}/acknowledge`, { method: 'POST' }),
   events: () => request('/events?limit=60'),
 }

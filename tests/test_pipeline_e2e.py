@@ -67,3 +67,16 @@ def test_full_pipeline(env):
         assert conn.execute("SELECT COUNT(*) FROM predictions").fetchone()[0] == 80 * 7
         assert conn.execute("SELECT COUNT(*) FROM drift_reports").fetchone()[0] == 1
         assert conn.execute("SELECT COUNT(*) FROM image_features").fetchone()[0] == 80
+
+    # Cartes d'attention : une par CNN entraîné, pour n'importe quel attribut.
+    from app.services.attention import attention_map, latest_versions
+
+    assert set(latest_versions()) == {"cnn1_vgg", "cnn4_inception"}
+    with get_conn(env.db_path) as conn:
+        image_id = conn.execute("SELECT id FROM images WHERE lot='lot0' LIMIT 1").fetchone()[0]
+    for arch in ("cnn1_vgg", "cnn4_inception"):
+        att = attention_map(image_id, arch, "tail_type")
+        assert att["image"].startswith("data:image/png;base64,") and 0 <= att["predicted"] < 6
+        assert att["label"] is not None and att["correct"] == (att["label"] == att["predicted"])
+    with pytest.raises(LookupError):
+        attention_map(image_id, "cnn3_mobile", "eye_type")  # jamais entraîné ici

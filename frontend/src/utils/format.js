@@ -14,6 +14,8 @@ const STATUS = {
 }
 export const statusLabel = (s) => STATUS[s] || s
 export const isAlertStatus = (s) => s && s.startsWith('drift')
+// Lot en cours de traitement par la pipeline (pastille animée dans le tableau des lots).
+export const isLiveStatus = (s) => ['detected', 'queued', 'ingesting', 'ingested'].includes(s)
 
 export const ATTRIBUTE_LABELS = {
   scale_type: 'Écailles',

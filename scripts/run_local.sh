@@ -6,6 +6,13 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
+# macOS : setproctitle >= 1.3.3 appelle LaunchServices pour renommer le processus et peut se bloquer
+# indéfiniment dans les tâches Airflow (watcher figé → plus aucun lot détecté). On impose 1.3.2.
+if ! .venv-airflow/bin/python -c "import importlib.metadata as m, sys; sys.exit(m.version('setproctitle') != '1.3.2')" 2>/dev/null; then
+  echo "setproctitle : installation de la 1.3.2 (blocage macOS des versions suivantes)"
+  uv pip install --python .venv-airflow/bin/python "setproctitle==1.3.2" >/dev/null
+fi
+
 API_PORT="${API_PORT:-8001}"
 AIRFLOW_PORT="${AIRFLOW_PORT:-8080}"
 MLFLOW_PORT="${MLFLOW_PORT:-5001}"

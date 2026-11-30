@@ -98,6 +98,27 @@ CREATE TABLE IF NOT EXISTS train_requests (
     updated_at TEXT NOT NULL
 );
 
+-- Performance réelle : un modèle évalué sur un lot qu'il n'a jamais vu, une fois ce lot annoté.
+CREATE TABLE IF NOT EXISTS real_performance (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    lot TEXT NOT NULL,
+    model_id INTEGER NOT NULL,
+    n_images INTEGER NOT NULL,
+    mean_f1 REAL NOT NULL,
+    exact_match REAL NOT NULL,
+    metrics_json TEXT NOT NULL,
+    source TEXT NOT NULL,            -- predictions (stockées par la pipeline) | recomputed (poids rechargés)
+    created_at TEXT NOT NULL,
+    UNIQUE(lot, model_id)
+);
+
+-- Signes de vie de la pipeline : watcher (chaque minute), entraînements (chaque époque).
+CREATE TABLE IF NOT EXISTS heartbeats (
+    name TEXT PRIMARY KEY,           -- watcher | train:<cnn>
+    at TEXT NOT NULL,
+    details TEXT
+);
+
 CREATE TABLE IF NOT EXISTS training_runs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     dataset_version TEXT NOT NULL,
@@ -212,6 +233,13 @@ MIGRATIONS = {
         "n_train": "INTEGER",          # images annotées utilisées pour l'entraînement
         "n_val": "INTEGER",            # images annotées utilisées pour la validation
         "train_lots": "TEXT",          # JSON {lot: nb d'images annotées utilisées}
+    },
+    "drift_reports": {
+        "status": "TEXT",              # stable | watch (à surveiller) | drift
+        "share_threshold": "REAL",     # part de colonnes à partir de laquelle on parle de drift
+        "null_share": "REAL",          # part de colonnes en écart attendue par hasard (95e centile)
+        "ref_confidence": "REAL",      # confiance du champion sur ses images de validation
+        "confidence_floor": "REAL",    # en dessous : baisse de confiance significative
     },
 }
 

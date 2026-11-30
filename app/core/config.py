@@ -48,7 +48,11 @@ class Settings:
 
     # Comparaison sémantique / drift
     novelty_quantile: float = field(default_factory=lambda: _env_float("NOVELTY_QUANTILE", 0.05))
-    drift_share_threshold: float = field(default_factory=lambda: _env_float("DRIFT_SHARE_THRESHOLD", 0.5))
+    # Drift calibré (app/services/drift.py) : risque d'erreur par lot, part minimale de colonnes en écart,
+    # nombre de pseudo-lots tirés dans la référence pour estimer l'écart dû au hasard.
+    drift_alpha: float = field(default_factory=lambda: _env_float("DRIFT_ALPHA", 0.05))
+    drift_share_threshold: float = field(default_factory=lambda: _env_float("DRIFT_SHARE_THRESHOLD", 0.2))
+    drift_null_draws: int = field(default_factory=lambda: _env_int("DRIFT_NULL_DRAWS", 200))
     pca_components: int = field(default_factory=lambda: _env_int("DRIFT_PCA_COMPONENTS", 10))
 
     # Watcher : un lot n'est pris que si ses fichiers sont stables depuis N secondes.

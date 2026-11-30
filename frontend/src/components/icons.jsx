@@ -51,6 +51,21 @@ export const IconDrift = (p) => (
 )
 
 // Lien externe
+export const IconCompare = (p) => (
+  <svg {...base} {...p}>
+    <path d="M4 20h16" />
+    <path d="M7 16V10M12 16V5M17 16v-8" />
+  </svg>
+)
+
+export const IconReadme = (p) => (
+  <svg {...base} {...p}>
+    <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z" />
+    <path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z" />
+    <path d="M7 8h1.5M7 11h1.5M15.5 8H17M15.5 11H17" />
+  </svg>
+)
+
 export const IconUpload = (p) => (
   <svg {...base} width={20} height={20} {...p}>
     <path d="M12 15V4" />

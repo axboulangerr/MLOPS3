@@ -103,22 +103,27 @@ Un lot partiellement annoté est réévalué : s'il reste des images nouvelles n
 redemande quelques-unes. Réglages dans `.env` : `ANNOTATION_BUDGET`, `ANNOTATION_FREE_LOTS`,
 `EXPECTED_LOTS`, `NOVELTY_MIN_SHARE`, `COVERAGE_TARGET`, `MIN_IMAGES_PER_LOT`.
 
-## Arborescence
+## Arborescence et documentation
 
-```
-airflow/dags/          lot_watcher_dag.py, fish_pipeline_dag.py
-app/core/              config (variables d'env), schéma SQLite, attributs
-app/models/            les 4 CNN + extracteur de caractéristiques
-app/services/          une étape du schéma par module
-app/schemas/           modèles Pydantic de l'API
-app/api/               FastAPI (lots, annotations, modèles, prédiction, monitoring)
-app/data/lotN/         lots d'images (+ labels.csv quand ils sont annotés)
-frontend/              React/Vite : lots (plan d'annotation, similarité), images, modèles, drift
-grafana/               provisioning + dashboard (régénérable : make dashboard)
-docker/                images Airflow (torch CPU) et API
-storage/               mlops.db, checkpoints, rapports Evidently, données MLflow (non versionné)
-tests/                 pytest, dont un test de bout en bout de la pipeline
-```
+Chaque dossier a son propre README, qui explique son rôle et son fonctionnement. Ils sont aussi lisibles dans le site, page **README**.
+
+| Dossier | Contenu |
+|---|---|
+| [app/](app/README.md) | Le cœur Python et le trajet d'un lot dans la pipeline |
+| [app/core/](app/core/README.md) | Configuration, base SQLite, attributs, CNN candidats |
+| [app/models/](app/models/README.md) | Les 5 CNN et l'extracteur de caractéristiques |
+| [app/services/](app/services/README.md) | Une étape de la pipeline par module : réception, plan d'annotation, entraînement, drift… |
+| [app/api/](app/api/README.md) | Les routes de l'API utilisées par le site |
+| [app/data/](app/data/README.md) | Le format d'un lot et ce qui déclenche la pipeline |
+| [airflow/](airflow/README.md) | Les 3 DAG : surveillance des lots, pipeline, entraînement à la demande |
+| [frontend/](frontend/README.md) | Le site : pages, organisation du code |
+| [frontend/src/components/](frontend/src/components/README.md) | Chaque composant du site |
+| [scripts/](scripts/README.md) | Lancer sans Docker, contournements macOS |
+| [tests/](tests/README.md) | Ce que vérifie chaque fichier de tests |
+| [grafana/](grafana/README.md) | Le tableau de bord de surveillance |
+| [docker/](docker/README.md) | Les images Docker |
+
+`storage/` (non versionné) contient la base `mlops.db`, les poids entraînés, les rapports Evidently et les données MLflow.
 
 ## Ajouter un lot
 
@@ -126,7 +131,7 @@ tests/                 pytest, dont un test de bout en bout de la pipeline
 2. Moins d'une minute plus tard, `lot_watcher` déclenche `fish_mlops_pipeline` (visible dans Airflow).
 3. Si le lot n'a pas de `labels.csv` : prédictions du champion, rapport de drift et demande d'annotation
    (`app/data/lot3/annotations_request.csv`, à compléter puis renommer en `labels.csv`).
-4. Quand le `labels.csv` est déposé, la pipeline repart : réentraînement des 4 CNN, puis nouveau
+4. Quand le `labels.csv` est déposé, la pipeline repart : réentraînement des CNN, puis nouveau
    champion s'il est meilleur.
 
 ## Tests

@@ -96,6 +96,19 @@ def image_detail(image_id: int) -> dict:
     return _shape(row, preds)
 
 
+@router.get("/{image_id}/attention")
+def image_attention(image_id: int, arch: str, attribute: str) -> dict:
+    """Carte d'attention (Grad-CAM) d'un CNN pour un attribut de cette image."""
+    from app.services.attention import attention_map
+
+    try:
+        return attention_map(image_id, arch, attribute)
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from e
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+
+
 @router.get("/{image_id}/file")
 def image_file(image_id: int):
     """Sert l'image depuis SQLite (image_files) ; repli sur le fichier du lot."""

@@ -30,12 +30,12 @@ const DEPTH = 0.32 // profondeur oblique, relative à la hauteur
 const LABEL_W = 80
 const GAP = 8
 
-function Box({ x, cy, w, h, kind, onBind, label, shape }) {
+function Box({ x, cy, w, h, kind, onBind, label, shape, delay = 0 }) {
   const c = KIND[kind] || KIND.conv
   const d = Math.min(30, h * DEPTH)
   const top = cy - h / 2
   return (
-    <g tabIndex={0} className="arch-box" {...onBind(
+    <g tabIndex={0} className="arch-box" style={{ animationDelay: `${delay}ms` }} {...onBind(
       <TipBody value={label} label={shape} details={[KIND_HELP[kind] || '']} />,
     )}>
       <path d={`M${x},${top} l${d},${-d} h${w} l${-d},${d} Z`} fill={c.top} stroke={c.stroke} strokeWidth="0.75" />
@@ -121,7 +121,8 @@ export default function ArchitectureDiagram({ arch, bind }) {
         })}
         {main.boxes.map((b, i) => (
           <g key={i}>
-            <Box x={b.x} cy={MAIN_CY} w={b.w} h={b.h} kind={b.kind} onBind={bind} label={b.label} shape={shapeText(b.shape)} />
+            <Box x={b.x} cy={MAIN_CY} w={b.w} h={b.h} kind={b.kind} onBind={bind} label={b.label} shape={shapeText(b.shape)}
+              delay={80 + i * 55} />
             <text x={b.x0 + b.slot / 2} y={204} className="arch-label" textAnchor="middle">
               {wrap(b.label).map((line, k) => <tspan key={k} x={b.x0 + b.slot / 2} dy={k ? 13 : 0}>{line}</tspan>)}
             </text>
@@ -180,7 +181,8 @@ export default function ArchitectureDiagram({ arch, bind }) {
               })}
               {r.row.boxes.map((b, i) => (
                 <g key={i}>
-                  <Box x={b.x} cy={r.cy} w={b.w} h={b.h} kind={b.kind} onBind={bind} label={b.label} shape={shapeText(b.shape)} />
+                  <Box x={b.x} cy={r.cy} w={b.w} h={b.h} kind={b.kind} onBind={bind} label={b.label} shape={shapeText(b.shape)}
+                    delay={300 + i * 55} />
                   <text x={b.x0 + b.slot / 2} y={r.cy + 50} className="arch-shape" textAnchor="middle">{b.label}</text>
                 </g>
               ))}

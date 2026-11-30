@@ -79,6 +79,8 @@ def predict_image(image, settings: Settings | None = None) -> dict:
     pre = getattr(model, "preprocess", "rgb")
     if pre == "rgb":
         inp = image.convert("RGB")
+    elif pre == "gray":
+        inp = image.convert("L")
     else:
         from app.services.preprocessing import preprocess_pil
 

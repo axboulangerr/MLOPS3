@@ -115,7 +115,13 @@ def build_backbone(arch: str, in_channels: int = 3) -> tuple[nn.Module, int]:
     return strip(_load_tv(getattr(tvm, fn), getattr(tvm, weights)))
 
 
-def build_model(arch: str, in_channels: int = 3, preprocess: str = "rgb") -> MultiHeadClassifier:
+def build_model(arch: str, in_channels: int = 3, preprocess: str = "rgb") -> nn.Module:
+    if arch == "cnn5_oeil_dents":  # modèle de l'équipe : entrée 1 canal, sortie à plat découpée par attribut
+        from app.models.eye_teeth import CNN, FlatLogitsClassifier
+
+        model = FlatLogitsClassifier(CNN())
+        model.preprocess = preprocess
+        return model
     backbone, dim = build_backbone(arch, in_channels)
     model = MultiHeadClassifier(backbone, dim)
     model.preprocess = preprocess  # prétraitement attendu en entrée (lu par l'inférence)

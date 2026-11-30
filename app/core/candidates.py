@@ -24,6 +24,9 @@ CANDIDATES: dict[str, dict] = {
     "cnn2_resnet": {},
     "cnn3_mobile": {},
     "cnn4_inception": {},
+    # Modèle de l'équipe (app/models/eye_teeth.py) : branches dédiées à l'œil et aux dents,
+    # entrée en niveaux de gris 1×160×256.
+    "cnn5_oeil_dents": {"preprocess": "gray"},
 }
 
 ARCHITECTURES: list[str] = list(CANDIDATES)

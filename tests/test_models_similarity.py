@@ -21,17 +21,19 @@ def test_novelty_detects_out_of_distribution():
     assert res["is_novel"][:5].sum() <= 2
 
 
-@pytest.mark.parametrize("arch", ["cnn1_vgg", "cnn2_resnet", "cnn3_mobile", "cnn4_inception"])
+@pytest.mark.parametrize("arch", ["cnn1_vgg", "cnn2_resnet", "cnn3_mobile", "cnn4_inception", "cnn5_oeil_dents"])
 def test_architectures_output_one_head_per_attribute(arch, monkeypatch):
     torch = pytest.importorskip("torch")
     monkeypatch.setenv("PRETRAINED", "0")
     from app.core.attributes import ATTRIBUTES
     from app.models.cnn import build_model
 
-    model = build_model(arch).eval()
-    assert sum(p.numel() for p in model.parameters()) < 3_000_000  # petits réseaux maison
+    channels = 1 if arch == "cnn5_oeil_dents" else 3
+    model = build_model(arch, in_channels=channels).eval()
+    limit = 12_000_000 if arch == "cnn5_oeil_dents" else 3_000_000  # réseaux maison, entraînés de zéro
+    assert sum(p.numel() for p in model.parameters()) < limit
     with torch.no_grad():
-        out = model(torch.randn(2, 3, 160, 256))
+        out = model(torch.randn(2, channels, 160, 256))
     assert {k: v.shape[1] for k, v in out.items()} == ATTRIBUTES
 
 

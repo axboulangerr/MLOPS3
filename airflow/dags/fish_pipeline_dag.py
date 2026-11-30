@@ -11,6 +11,7 @@ L'alerte drift relance une demande d'annotation ; quand le professeur dépose la
 le DAG `lot_watcher` relance cette pipeline (boucle « Alerte Drift → Réception des images »).
 
 Déclenchement manuel : conf = {"lot": "lot2", "force_retrain": false}
+Entraîner seulement certains CNN : conf = {"lot": "lot0", "force_retrain": true, "architectures": ["cnn5_oeil_dents"]}
 """
 from __future__ import annotations
 
@@ -101,11 +102,14 @@ def fish_mlops_pipeline():
         return res
 
     @task(retries=0)
-    def train_cnn(arch: str, plan: dict) -> dict:
+    def train_cnn(arch: str, plan: dict, **context) -> dict:
         from app.core.process import run_isolated
 
         if not plan["train"]:
             raise AirflowSkipException(plan["reason"])
+        only = (context["dag_run"].conf or {}).get("architectures")
+        if only and arch not in only:
+            raise AirflowSkipException(f"{arch} non demandé (conf architectures={only})")
         return run_isolated("app.services.training:train_architecture", arch, plan["training_run_id"],
                             plan["dataset_version"])
 

@@ -141,10 +141,13 @@ def fit_model(arch: str, train_rows: list[dict], hp: dict, settings: Settings | 
     tf = build_transform(True, s, strong=hp.get("augment") == "strong", preprocess=pre)
     loader = DataLoader(FishDataset(train_rows, tf, preprocess=pre, settings=s), batch_size=hp["batch_size"],
                         shuffle=True)
-    params = [
-        {"params": model.backbone.parameters(), "lr": hp["lr"] * hp["backbone_mult"]},
-        {"params": model.heads.parameters(), "lr": hp["lr"]},
-    ]
+    if hasattr(model, "backbone") and hasattr(model, "heads"):
+        params = [
+            {"params": model.backbone.parameters(), "lr": hp["lr"] * hp["backbone_mult"]},
+            {"params": model.heads.parameters(), "lr": hp["lr"]},
+        ]
+    else:  # modèle d'un seul bloc (ex. cnn5_oeil_dents) : un seul taux d'apprentissage
+        params = [{"params": model.parameters(), "lr": hp["lr"]}]
     opt = torch.optim.AdamW(params, weight_decay=hp["weight_decay"])
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(1, hp["epochs"]))
     loss_fn = nn.CrossEntropyLoss(label_smoothing=hp.get("label_smoothing", 0.0))
@@ -169,7 +172,8 @@ def fit_model(arch: str, train_rows: list[dict], hp: dict, settings: Settings | 
 
 def describe_config(hp: dict) -> str:
     """Libellé lisible de la configuration d'entraînement (affiché à côté du numéro de version)."""
-    parts = ["couleur" if hp.get("preprocess", "rgb") == "rgb" else "noir et blanc"]
+    pre = hp.get("preprocess", "rgb")
+    parts = ["couleur" if pre == "rgb" else "niveaux de gris" if pre == "gray" else "noir et blanc recadré"]
     parts.append(f"{hp['epochs']} époques")
     if hp.get("augment") == "strong":
         parts.append("augmentation forte")

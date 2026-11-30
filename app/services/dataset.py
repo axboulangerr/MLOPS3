@@ -15,7 +15,8 @@ IMAGENET_MEAN = [0.485, 0.456, 0.406]
 IMAGENET_STD = [0.229, 0.224, 0.225]
 
 
-RGB = "rgb"  # images couleur d'origine (extracteur de caractéristiques, anciens modèles)
+RGB = "rgb"    # images couleur d'origine (extracteur de caractéristiques, CNN 1 à 4)
+GRAY = "gray"  # image d'origine convertie en niveaux de gris, sans recadrage (CNN 5)
 
 
 def build_transform(train: bool, settings: Settings | None = None, strong: bool = False, preprocess: str = RGB):
@@ -30,8 +31,9 @@ def build_transform(train: bool, settings: Settings | None = None, strong: bool 
 
     s = settings or get_settings()
     size = (s.image_height, s.image_width)
-    gray = preprocess != RGB
-    ops = [] if gray else [T.Resize(size)]
+    gray = preprocess != RGB                    # entrée sur 1 canal
+    already_sized = preprocess not in (RGB, GRAY)  # le recadrage noir et blanc fournit déjà la bonne taille
+    ops = [] if already_sized else [T.Resize(size)]
     if train and strong:
         ops += [
             T.RandomHorizontalFlip(),
@@ -57,6 +59,9 @@ def load_input(path: str, preprocess: str = RGB, settings: Settings | None = Non
     """Image d'entrée d'un modèle : couleur d'origine, ou prétraitée en noir et blanc (1 canal)."""
     if preprocess == RGB:
         return load_image(path)
+    if preprocess == GRAY:
+        with Image.open(path) as im:
+            return im.convert("L")
     from app.services.preprocessing import preprocess_fish_image
 
     s = settings or get_settings()

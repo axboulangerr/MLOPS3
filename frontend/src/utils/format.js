@@ -43,7 +43,9 @@ export const chanceF1 = (attr) => 1 / ATTRIBUTE_CLASSES[attr]
 // « Au niveau du hasard » : moins de 15 points au-dessus du hasard.
 export const nearChance = (attr, f1) => f1 != null && f1 < chanceF1(attr) + 0.15
 
-export const modelName = (m) => `${m.architecture}${m.version ? ` v${m.version}` : ''}`
+// Nom affiché d'un CNN : sans le préfixe technique « cnnN_ » (cnn1_vgg → vgg).
+export const cnnName = (arch) => (arch || '').replace(/^cnn\d+_/, '')
+export const modelName = (m) => `${cnnName(m.architecture)}${m.version ? ` v${m.version}` : ''}`
 export const shortDate = (s) => (s ? s.slice(0, 16).replace(' ', ' à ') : '—')
 
 // Bleu séquentiel clair → moyen pour les cellules de score : le texte sombre reste lisible partout.

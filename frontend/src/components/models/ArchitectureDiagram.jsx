@@ -1,4 +1,4 @@
-import { ATTRIBUTE_SHORT } from '../../utils/format.js'
+import { ATTRIBUTE_SHORT, cnnName } from '../../utils/format.js'
 import { TipBody } from '../Tooltip.jsx'
 
 // Schéma des couches d'un CNN, dans l'esprit des schémas classiques : chaque bloc est une boîte en
@@ -105,7 +105,7 @@ export default function ArchitectureDiagram({ arch, bind }) {
   return (
     <div className="arch-scroll">
       <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} role="img" className="arch"
-        aria-label={`Architecture de ${arch.arch} : ${[input, ...arch.layers].map((l) => `${l.label} ${shapeText(l.shape)}`).join(', ')}`}>
+        aria-label={`Architecture de ${cnnName(arch.arch)} : ${[input, ...arch.layers].map((l) => `${l.label} ${shapeText(l.shape)}`).join(', ')}`}>
         {/* connecteurs entre blocs */}
         {main.boxes.slice(1).map((b, i) => {
           const p = main.boxes[i]

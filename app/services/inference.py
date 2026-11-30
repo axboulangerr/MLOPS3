@@ -1,6 +1,7 @@
 """Étape « Inférence / Prédiction en production » avec le modèle champion."""
 from __future__ import annotations
 
+import re
 import threading
 
 import numpy as np
@@ -115,7 +116,8 @@ def predictions_csv(lot: str, settings: Settings | None = None) -> tuple[str, di
     by_file: dict[str, dict] = {}
     for r in rows:
         by_file.setdefault(r["filename"], {})[r["attribute"]] = (r["predicted"], r["confidence"])
-    model_label = f"{champ['architecture']} v{champ['version']}" if champ["version"] else champ["architecture"]
+    name = re.sub(r"^cnn\d+_", "", champ["architecture"])  # nom affiché : cnn1_vgg → vgg
+    model_label = f"{name} v{champ['version']}" if champ["version"] else name
 
     buf = io.StringIO()
     w = csv.writer(buf)

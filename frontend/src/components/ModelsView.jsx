@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../services/api.js'
 import {
-  ATTRIBUTE_LABELS, ATTRIBUTE_SHORT, chanceF1, heat, nearChance, params, pct, shortDate,
+  ATTRIBUTE_LABELS, ATTRIBUTE_SHORT, chanceF1, cnnName, heat, nearChance, params, pct, shortDate,
 } from '../utils/format.js'
 import { Status, useLoad } from './useLoad.jsx'
 import { TipBody, useTooltip } from './Tooltip.jsx'
@@ -49,7 +49,7 @@ export default function ModelsView() {
               Modèles
             </a>
             <span aria-hidden="true">/</span>
-            <span className="mono" aria-current="page">{selected}</span>
+            <span className="mono" aria-current="page">{cnnName(selected)}</span>
           </nav>
           {current ? (
             <CnnDetail arch={current} versions={byArch[current.arch] || []} bind={bind} />
@@ -73,7 +73,7 @@ function CnnCard({ arch, versions, bind }) {
   return (
     <a role="listitem" className="cnn-card" href={`#models/${encodeURIComponent(arch.arch)}`}>
       <span className="cnn-card-head">
-        <span className="mono cnn-name">{arch.arch}</span>
+        <span className="mono cnn-name">{cnnName(arch.arch)}</span>
         {isChampion && <span className="tag">champion</span>}
       </span>
       <span className="cnn-family">{arch.family}</span>
@@ -83,7 +83,7 @@ function CnnCard({ arch, versions, bind }) {
         <span><span className="fig-label">Paramètres</span><span className="fig-value">{params(arch.params)}</span></span>
       </span>
       {latest ? (
-        <span className="cnn-strip" aria-label={`Scores par attribut de ${arch.arch} v${latest.version}`}>
+        <span className="cnn-strip" aria-label={`Scores par attribut de ${cnnName(arch.arch)} v${latest.version}`}>
           {ATTRS.map((a) => {
             const v = latest.metrics[`f1_${a}`]
             return (
@@ -108,7 +108,7 @@ function CnnDetail({ arch, versions, bind }) {
   return (
     <section className="cnn-detail" aria-labelledby="cnn-detail-title">
       <header className="cnn-detail-head">
-        <h2 id="cnn-detail-title"><span className="mono">{arch.arch}</span></h2>
+        <h2 id="cnn-detail-title"><span className="mono">{cnnName(arch.arch)}</span></h2>
         {versions.some((v) => v.is_champion) && <span className="tag">champion</span>}
         <span className="small">{arch.family} · {params(arch.params)} paramètres · entrée {arch.input.join(' × ')}</span>
       </header>

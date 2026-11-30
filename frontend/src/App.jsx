@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './services/api.js'
-import { pct } from './utils/format.js'
+import { cnnName, pct } from './utils/format.js'
 import Sidebar from './components/Sidebar.jsx'
 import { IconDrift, IconImages, IconLots, IconModels } from './components/icons.jsx'
 import LotsView from './components/LotsView.jsx'
@@ -65,7 +65,7 @@ export default function App() {
             {health?.status === 'down'
               ? 'API injoignable'
               : champ
-                ? `Champion : ${champ.architecture} · F1 ${pct(champ.val_mean_f1)}`
+                ? `Champion : ${cnnName(champ.architecture)} · F1 ${pct(champ.val_mean_f1)}`
                 : 'Pas encore de modèle champion'}
           </span>
         </header>

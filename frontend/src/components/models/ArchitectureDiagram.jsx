@@ -21,6 +21,9 @@ const KIND_HELP = {
 }
 
 const SCALE = 0.62 // hauteur de boîte : 160 px de résolution → ~100 px
+// Branches (cnn5) : première rangée sous le tronc, puis une rangée tous les BRANCH_STEP px.
+const BRANCH_TOP = 350
+const BRANCH_STEP = 150
 const boxH = (h) => Math.max(14, 18 + 82 * Math.sqrt(h / 160)) * SCALE * 1.6
 const boxW = (c) => 8 + 3.6 * Math.log2(Math.max(2, c))
 const DEPTH = 0.32 // profondeur oblique, relative à la hauteur
@@ -47,7 +50,7 @@ function Box({ x, cy, w, h, kind, onBind, label, shape }) {
 }
 
 // Dispose une suite de couches à partir de x ; renvoie les boîtes et le x final.
-function layout(layers, x0, cy, scale = 1) {
+function layout(layers, x0, cy, scale = 1, labelW = LABEL_W * scale) {
   const boxes = []
   let x = x0
   for (const l of layers) {
@@ -55,7 +58,7 @@ function layout(layers, x0, cy, scale = 1) {
     const w = boxW(c) * scale
     const hh = boxH(h) * scale
     const d = Math.min(30, hh * DEPTH)
-    const slot = Math.max(w + d, LABEL_W * scale)
+    const slot = Math.max(w + d, labelW)
     boxes.push({ ...l, x: x + (slot - (w + d)) / 2, w, h: hh, d, slot, x0: x })
     x += slot + GAP
   }
@@ -92,12 +95,12 @@ export default function ArchitectureDiagram({ arch, bind }) {
 
   // Branches (cnn5) : rangées sous le tronc principal, à échelle réduite.
   const branchRows = arch.branches.map((b, i) => {
-    const cy = 310 + i * 104
-    const row = layout([{ kind: 'input', label: 'Entrée', shape: arch.input }, ...b.layers], 8, cy, 0.62)
+    const cy = BRANCH_TOP + i * BRANCH_STEP
+    const row = layout([{ kind: 'input', label: 'Entrée', shape: arch.input }, ...b.layers], 8, cy, 0.7, 76)
     return { ...b, cy, row }
   })
-  const width = Math.max(outX + 150, ...branchRows.map((r) => r.row.x + 160))
-  const height = branchRows.length ? 310 + branchRows.length * 104 - 40 : 250
+  const width = Math.max(outX + 175, ...branchRows.map((r) => r.row.x + 160))
+  const height = branchRows.length ? BRANCH_TOP + (branchRows.length - 1) * BRANCH_STEP + 70 : 250
 
   const last = main.boxes[main.boxes.length - 1]
   const lastRight = last.x + last.w + last.d
@@ -170,7 +173,7 @@ export default function ArchitectureDiagram({ arch, bind }) {
           const endX = lb.x + lb.w + lb.d + 30
           return (
             <g key={r.name}>
-              <text x={8} y={r.cy - 64} className="arch-branch">Branche {r.name.toLowerCase()}</text>
+              <text x={8} y={r.cy - 70} className="arch-branch">Branche {r.name.toLowerCase()}</text>
               {r.row.boxes.slice(1).map((b, i) => {
                 const p = r.row.boxes[i]
                 return <line key={i} x1={p.x + p.w} y1={r.cy} x2={b.x} y2={r.cy} className="arch-link-solid" />
@@ -178,7 +181,7 @@ export default function ArchitectureDiagram({ arch, bind }) {
               {r.row.boxes.map((b, i) => (
                 <g key={i}>
                   <Box x={b.x} cy={r.cy} w={b.w} h={b.h} kind={b.kind} onBind={bind} label={b.label} shape={shapeText(b.shape)} />
-                  <text x={b.x0 + b.slot / 2} y={r.cy + 42} className="arch-shape" textAnchor="middle">{b.label}</text>
+                  <text x={b.x0 + b.slot / 2} y={r.cy + 50} className="arch-shape" textAnchor="middle">{b.label}</text>
                 </g>
               ))}
               <line x1={lb.x + lb.w + lb.d} y1={r.cy} x2={endX} y2={r.cy} className="arch-wire" />

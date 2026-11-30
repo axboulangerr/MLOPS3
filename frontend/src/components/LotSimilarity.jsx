@@ -32,7 +32,7 @@ export default function LotSimilarity({ refreshKey }) {
                       <td
                         key={b}
                         className="n cell"
-                        style={{ '--s': p.score, color: p.score > 0.55 ? '#fff' : undefined }}
+                        style={{ '--s': p.score, color: p.score > 0.7 ? '#fff' : undefined }}
                         title={`${a} retrouvé dans ${b} : ${pct(inB, 0)}\n${b} retrouvé dans ${a} : ${pct(inA, 0)}\nsimilarité cosinus moyenne : ${num(p.mean_similarity, 3)}`}
                       >
                         {pct(p.score, 0)}

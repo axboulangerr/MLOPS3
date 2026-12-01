@@ -8,6 +8,7 @@ import { playSound } from '../utils/sound.js'
 // - pipeline bloquée ou anormalement lente, puis rétablie (son grave pour l'alerte) ;
 // - notification du système (Notification API) si l'utilisateur l'a autorisée, même onglet en arrière-plan ;
 // - message dans le site (toast) dans tous les cas.
+// Les autres composants publient les leurs avec pushNotification() (ex. CSV de prédiction téléchargé).
 // Le dernier modèle vu est gardé dans le navigateur : pas de notification pour l'historique.
 const SEEN_KEY = 'leviathan:lastModelId'
 const MUTE_KEY = 'leviathan:notificationsMuted'   // notifications système coupées
@@ -20,6 +21,13 @@ const supported = typeof window !== 'undefined' && 'Notification' in window
 const store = {
   get: (k) => { try { return localStorage.getItem(k) } catch { return null } },
   set: (k, v) => { try { localStorage.setItem(k, v) } catch { /* stockage indisponible */ } },
+}
+
+const NOTIFY_EVENT = 'leviathan:notify'
+
+// Publie une notification depuis n'importe quel composant (même circuit que les autres : toast, historique, son).
+export function pushNotification(title, body = '', href = null, kind = 'success') {
+  window.dispatchEvent(new CustomEvent(NOTIFY_EVENT, { detail: { title, body, href, kind } }))
 }
 
 const describe = (m) => `${cnnName(m.architecture)} v${m.version} · F1 ${pct(m.val_mean_f1)}`
@@ -59,6 +67,12 @@ export function useModelNotifications() {
     const n = new Notification(title, { body, icon: '/favicon.svg', tag: `leviathan-${title}` })
     n.onclick = () => { window.focus(); if (href) location.hash = href; n.close() }
   }, [toast])
+
+  useEffect(() => {
+    const onNotify = (e) => notify(e.detail.title, e.detail.body, e.detail.href, e.detail.kind)
+    window.addEventListener(NOTIFY_EVENT, onNotify)
+    return () => window.removeEventListener(NOTIFY_EVENT, onNotify)
+  }, [notify])
 
   const check = useCallback(async () => {
     let models
@@ -138,7 +152,8 @@ export function useModelNotifications() {
   const clearHistory = () => setHistory([])
 
   const dismiss = (id) => setToasts((list) => list.filter((x) => x.id !== id))
-  return { toasts, dismiss, permission, muted, sound, toggleSystem, toggleSound, pipeline, history, markAllRead, clearHistory }
+  return { toasts, dismiss, permission, muted, sound, toggleSystem, toggleSound, pipeline, refreshHealth: checkHealth,
+           history, markAllRead, clearHistory }
 }
 
 const ago = (t) => {
@@ -246,8 +261,23 @@ const PIPELINE = {
   unknown: { label: 'Pipeline : en attente', cls: '' },
 }
 
-export function PipelineStatus({ pipeline }) {
+export function PipelineStatus({ pipeline, onChange }) {
+  const [busy, setBusy] = useState(false)
   if (!pipeline) return null
+  // Bouton « Débloquer » : arrête dans Airflow les tâches figées signalées par l'état de santé.
+  const unblock = async () => {
+    setBusy(true)
+    try {
+      const res = await api.unblockPipeline()
+      pushNotification(res.actions.length ? 'Pipeline débloquée' : 'Rien à débloquer',
+        res.actions.length ? res.actions.join('\n') : res.message, 'drift')
+    } catch (e) {
+      pushNotification('Déblocage impossible', e.message, 'drift', 'alert')
+    } finally {
+      setBusy(false)
+      onChange?.()
+    }
+  }
   const st = PIPELINE[pipeline.state] || PIPELINE.unknown
   const w = pipeline.watcher
   const lines = [
@@ -257,6 +287,7 @@ export function PipelineStatus({ pipeline }) {
     ...pipeline.issues,
   ]
   return (
+    <span className="pipeline-status-wrap">
     <a href="#drift" className={`pipeline-status ${st.cls}`} title={lines.join('\n')} aria-label={`${st.label}. ${lines.join('. ')}`}>
       <span className="pipeline-dot" aria-hidden="true" />
       {st.label}
@@ -264,5 +295,12 @@ export function PipelineStatus({ pipeline }) {
         <span className="small"> · entraînement {cnnName(pipeline.trainings[0].arch)} {pipeline.trainings[0].epoch}/{pipeline.trainings[0].epochs}</span>
       )}
     </a>
+    {pipeline.state === 'blocked' && (
+      <button type="button" className="unblock-btn" onClick={unblock} disabled={busy} aria-busy={busy}
+        title="Arrêter dans Airflow les tâches figées (watcher, entraînement) pour que la pipeline reparte">
+        {busy ? 'Déblocage…' : 'Débloquer'}
+      </button>
+    )}
+    </span>
   )
 }

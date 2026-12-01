@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { api } from '../services/api.js'
 import { ATTRIBUTE_LABELS, ATTRIBUTE_SHORT, chanceF1, cnnName, heat, params, pct } from '../utils/format.js'
 import { TipBody, useTooltip } from './Tooltip.jsx'
@@ -18,6 +18,7 @@ export default function CompareView() {
   const models = useLoad(api.models)
   const archs = useLoad(api.architectures)
   const real = useLoad(api.realPerformance)
+  const ci = useLoad(api.uncertainty)
   const { bind, node: tip } = useTooltip()
 
   const data = useMemo(() => {
@@ -44,7 +45,11 @@ export default function CompareView() {
           <div className="compare-grid">
             <section className="card chart-card">
               <h2>F1 macro de la dernière version</h2>
-              <RankBars series={data.series} bind={bind} />
+              <RankBars series={data.series} bind={bind}
+                ci={Object.fromEntries((ci.data || []).map((c) => [c.architecture, c]))} />
+              <p className="small chart-note">Trait noir : intervalle de confiance à 95 % (rééchantillonnage des
+                images de validation). Le champion ne change que si un candidat le bat dans au moins 95 % des
+                rééchantillonnages.</p>
             </section>
             <section className="card chart-card">
               <h2>Score et temps d’entraînement</h2>
@@ -90,7 +95,7 @@ const tipFor = (s, v) => (
 )
 
 // Barres horizontales triées : une barre par CNN, valeur au bout, échelle 0–100 %.
-function RankBars({ series, bind }) {
+function RankBars({ series, bind, ci = {} }) {
   const rows = series.slice().sort((a, b) => b.latest.val_mean_f1 - a.latest.val_mean_f1)
   const W = 520, L = 132, R = 56, ROW = 40, BAR = 20, top = 8
   const H = top + rows.length * ROW + 24
@@ -108,13 +113,25 @@ function RankBars({ series, bind }) {
         const y = top + i * ROW + (ROW - BAR) / 2
         const w = Math.max(2, x(s.latest.val_mean_f1) - L)
         return (
-          <g key={s.arch} className="chart-hit" tabIndex={0} {...bind(tipFor(s, s.latest))}>
+          <g key={s.arch} className="chart-hit" tabIndex={0} {...bind(ci[s.arch]?.version === s.latest.version
+            ? <TipBody value={pct(s.latest.val_mean_f1)} label={`${s.name} v${s.latest.version}`} details={[
+              `Intervalle à 95 % : ${pct(ci[s.arch].ci_low)} – ${pct(ci[s.arch].ci_high)}`,
+              `${ci[s.arch].n_images} images de validation`]} />
+            : tipFor(s, s.latest))}>
             <rect x={0} y={top + i * ROW} width={W} height={ROW} fill="transparent" />
             <text x={L - 10} y={y + BAR / 2} className="chart-label" textAnchor="end" dominantBaseline="middle">
               {s.name} <tspan className="chart-sub">v{s.latest.version}</tspan>
             </text>
             <path d={`M${L},${y} h${w - 4} a4,4 0 0 1 4,4 v${BAR - 8} a4,4 0 0 1 -4,4 h${-(w - 4)} Z`} fill={s.color} />
-            <text x={L + w + 6} y={y + BAR / 2} className="chart-value" dominantBaseline="middle">{pct(s.latest.val_mean_f1)}</text>
+            {ci[s.arch]?.version === s.latest.version && (
+              <g stroke="#12324d" strokeWidth="1.5" strokeLinecap="round">
+                <line x1={x(ci[s.arch].ci_low)} x2={x(ci[s.arch].ci_high)} y1={y + BAR / 2} y2={y + BAR / 2} />
+                <line x1={x(ci[s.arch].ci_low)} x2={x(ci[s.arch].ci_low)} y1={y + 5} y2={y + BAR - 5} />
+                <line x1={x(ci[s.arch].ci_high)} x2={x(ci[s.arch].ci_high)} y1={y + 5} y2={y + BAR - 5} />
+              </g>
+            )}
+            <text x={Math.max(L + w, ci[s.arch] ? x(ci[s.arch].ci_high) : 0) + 6} y={y + BAR / 2} className="chart-value"
+              dominantBaseline="middle">{pct(s.latest.val_mean_f1)}</text>
           </g>
         )
       })}
@@ -255,62 +272,125 @@ function ProgressLines({ series, bind }) {
   )
 }
 
-// Haltères : pour chaque lot annoté après coup, F1 de validation du modèle en place (rond vide)
-// et F1 réel sur ce lot qu'il n'avait jamais vu (rond plein). Le segment montre l'écart.
+// Haltères groupés par lot annoté après coup : F1 de validation (rond vide) et F1 réel sur ce lot jamais vu
+// (rond plein), le segment montre l'écart. Replié, chaque lot n'affiche que le modèle qui était utilisé (★) ;
+// déplié, tous les CNN évalués (dernière version de chacun qui n'avait pas vu le lot), triés par F1 réel,
+// le modèle utilisé restant mis en avant. Sans modèle utilisé connu, le plus récent des modèles évalués.
+const RP = { W: 1000, L: 250, R: 70, ROW: 30 }
+// Étiquette de valeur à droite des points, ou à leur gauche s'ils sont trop près du bord.
+const valuePos = (left, right) => (right + 110 > RP.W ? { x: left - 12, textAnchor: 'end' } : { x: right + 12 })
+
 function RealPerformance({ rows, series, bind }) {
+  const [open, setOpen] = useState(() => new Set())
   if (!rows.length) {
     return <p className="notice">Aucun lot annoté après coup pour l’instant : la mesure apparaît dès qu’un lot prédit reçoit son labels.csv.</p>
   }
   const color = Object.fromEntries(series.map((s) => [s.arch, s.color]))
-  const W = 1000, L = 250, R = 70, ROW = 40, T = 26
-  const H = T + rows.length * ROW + 30
+  const order = Object.fromEntries(series.map((s, i) => [s.arch, i]))
+  const groups = Object.entries(rows.reduce((acc, r) => ((acc[r.lot] ||= []).push(r), acc), {})).map(([lot, rs]) => {
+    const used = rs.filter((r) => r.production)
+    const featured = (used.length ? used : rs).reduce((a, b) => (b.model_id > a.model_id ? b : a))
+    const sorted = rs.slice().sort((a, b) => b.real_f1 - a.real_f1 || order[a.architecture] - order[b.architecture])
+    return { lot, n: rs[0].n_images, rows: sorted, featured, known: used.length > 0 }
+  }).sort((a, b) => b.lot.localeCompare(a.lot, 'fr', { numeric: true })) // lot le plus récent en premier
   const lo = Math.min(0.4, Math.floor(Math.min(...rows.flatMap((r) => [r.real_f1, r.val_f1])) * 10) / 10)
-  const x = (v) => L + ((v - lo) / (1 - lo)) * (W - L - R)
+  const x = (v) => RP.L + ((v - lo) / (1 - lo)) * (RP.W - RP.L - RP.R)
   const ticks = Array.from({ length: Math.round((1 - lo) / 0.1) + 1 }, (_, i) => +(lo + i * 0.1).toFixed(2))
-  const gap = rows.reduce((sum, r) => sum + (r.real_f1 - r.val_f1), 0) / rows.length
+  const allOpen = groups.every((g) => open.has(g.lot))
+  const toggle = (lot) => setOpen((prev) => {
+    const next = new Set(prev)
+    if (next.has(lot)) next.delete(lot); else next.add(lot)
+    return next
+  })
+
+  // Écart et moyennes : sur les modèles utilisés (ce que la production a réellement donné) et sur tous les CNN.
+  const usedRows = groups.map((g) => g.featured)
+  const meanGap = (rs) => rs.reduce((sum, r) => sum + (r.real_f1 - r.val_f1), 0) / rs.length
+  const byArch = Object.values(rows.reduce((acc, r) => {
+    const a = (acc[r.architecture] ||= { arch: r.architecture, sum: 0, gap: 0, n: 0 })
+    a.sum += r.real_f1; a.gap += r.real_f1 - r.val_f1; a.n += 1
+    return acc
+  }, {})).map((a) => ({ ...a, mean: a.sum / a.n, gap: a.gap / a.n })).sort((a, b) => b.mean - a.mean)
+  const gapUsed = meanGap(usedRows)
+
   return (
-    <>
-      <ul className="chart-legend small" aria-hidden="true">
-        <li><span className="dot-key hollow" />validation (images de validation, servent aussi à choisir le champion)</li>
-        <li><span className="dot-key" />réel (lot jamais vu, comparé à ses annotations)</li>
-      </ul>
-      <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img"
-        aria-label={`Performance réelle : ${rows.map((r) => `${r.lot} ${cnnName(r.architecture)} réel ${pct(r.real_f1)} contre validation ${pct(r.val_f1)}`).join(', ')}`}>
-        {ticks.map((t) => (
-          <g key={t}>
-            <line x1={x(t)} x2={x(t)} y1={T - 8} y2={H - 26} stroke={GRID} />
-            <text x={x(t)} y={H - 8} className="axis-text" textAnchor="middle">{Math.round(t * 100)} %</text>
-          </g>
-        ))}
-        {rows.map((r, i) => {
-          const cy = T + i * ROW + ROW / 2
-          const c = color[r.architecture] || '#257de0'
-          return (
-            <g key={`${r.lot}-${r.model_id}`} className="chart-hit" tabIndex={0}
-              {...bind(<TipBody value={`${pct(r.real_f1)} réel`} label={`${r.lot} · ${cnnName(r.architecture)} v${r.version}`} details={[
-                `Validation : ${pct(r.val_f1)} · écart ${(100 * (r.real_f1 - r.val_f1)).toFixed(1)} pts`,
-                `${r.n_images} images annotées jamais vues · 7 justes : ${pct(r.real_exact, 0)}`,
-                r.source === 'predictions' ? 'Prédictions faites par la pipeline' : 'Prédictions recalculées avec les poids du modèle',
-              ]} />)}>
-              <rect x={0} y={cy - ROW / 2} width={W} height={ROW} fill="transparent" />
-              <text x={L - 14} y={cy} className="chart-label" textAnchor="end" dominantBaseline="middle">
-                {r.lot} <tspan className="chart-sub">· {cnnName(r.architecture)} v{r.version} · {r.n_images} images</tspan>
-              </text>
-              <line x1={x(r.val_f1)} x2={x(r.real_f1)} y1={cy} y2={cy} stroke={c} strokeWidth="2" strokeOpacity="0.5" />
-              <circle cx={x(r.val_f1)} cy={cy} r={5} fill="#fff" stroke={c} strokeWidth="2" />
-              <circle cx={x(r.real_f1)} cy={cy} r={5.5} fill={c} stroke="#fff" strokeWidth="2" />
-              <text x={Math.max(x(r.val_f1), x(r.real_f1)) + 12} y={cy} className="chart-value" dominantBaseline="middle">
-                {pct(r.real_f1, 0)} <tspan className="chart-sub">/ {pct(r.val_f1, 0)}</tspan>
-              </text>
-            </g>
-          )
-        })}
+    <div className="realperf">
+      <div className="realperf-bar">
+        <ul className="chart-legend small" aria-hidden="true">
+          <li><span className="dot-key hollow" />validation</li>
+          <li><span className="dot-key" />réel (lot jamais vu, comparé à ses annotations)</li>
+          <li>★ modèle utilisé sur ce lot</li>
+        </ul>
+        <button type="button" className="ghost small-btn" onClick={() => setOpen(allOpen ? new Set() : new Set(groups.map((g) => g.lot)))}>
+          {allOpen ? 'Tout replier' : 'Tout déplier'}
+        </button>
+      </div>
+      {groups.map((g) => {
+        const isOpen = open.has(g.lot)
+        const shown = isOpen ? g.rows : [g.featured]
+        const others = g.rows.length - 1
+        const H = shown.length * RP.ROW + 4
+        return (
+          <div key={g.lot} className={`realperf-lot${isOpen ? ' open' : ''}`}>
+            <button type="button" className="realperf-head" aria-expanded={isOpen} onClick={() => toggle(g.lot)}
+              disabled={!others}>
+              <span className="realperf-caret" aria-hidden="true">{others ? (isOpen ? '▾' : '▸') : ''}</span>
+              <strong>{g.lot}</strong>
+              <span className="chart-sub"> · {g.n} images annotées jamais vues</span>
+              {others > 0 && <span className="realperf-more">{isOpen ? 'masquer les autres CNN' : `+ ${others} autre${others > 1 ? 's' : ''} CNN`}</span>}
+            </button>
+            <svg viewBox={`0 0 ${RP.W} ${H}`} className="chart" role="img"
+              aria-label={`${g.lot} : ${shown.map((r) => `${r === g.featured && g.known ? 'modèle utilisé ' : ''}${cnnName(r.architecture)} v${r.version} réel ${pct(r.real_f1)} contre validation ${pct(r.val_f1)}`).join(', ')}`}>
+              {ticks.map((t) => <line key={t} x1={x(t)} x2={x(t)} y1={0} y2={H} stroke={GRID} />)}
+              {shown.map((r, i) => {
+                const cy = 2 + i * RP.ROW + RP.ROW / 2
+                const c = color[r.architecture] || '#257de0'
+                const hero = r === g.featured
+                return (
+                  <g key={r.model_id} className="chart-hit" tabIndex={0}
+                    {...bind(<TipBody value={`${pct(r.real_f1)} réel`} label={`${r.lot} · ${cnnName(r.architecture)} v${r.version}`} details={[
+                      `Validation : ${pct(r.val_f1)} · écart ${(100 * (r.real_f1 - r.val_f1)).toFixed(1)} pts`,
+                      `${r.n_images} images annotées jamais vues · 7 justes : ${pct(r.real_exact, 0)}`,
+                      r.production ? 'Modèle utilisé quand le lot est arrivé'
+                        : hero ? 'Modèle utilisé inconnu : version la plus récente évaluée'
+                          : 'Candidat : dernière version de ce CNN sans ce lot',
+                      r.source === 'predictions' ? 'Prédictions faites par la pipeline' : 'Prédictions recalculées avec les poids du modèle',
+                    ]} />)}>
+                    <rect x={0} y={cy - RP.ROW / 2} width={RP.W} height={RP.ROW} rx={6}
+                      fill={hero && isOpen ? 'var(--accent-soft)' : 'transparent'} />
+                    <text x={RP.L - 14} y={cy} className="chart-label" textAnchor="end" dominantBaseline="middle"
+                      fontWeight={hero ? 600 : 400}>
+                      {r.production ? '★ ' : ''}{cnnName(r.architecture)} <tspan className="chart-sub">v{r.version}</tspan>
+                    </text>
+                    <line x1={x(r.val_f1)} x2={x(r.real_f1)} y1={cy} y2={cy} stroke={c} strokeWidth={hero ? 3 : 2} strokeOpacity="0.5" />
+                    <circle cx={x(r.val_f1)} cy={cy} r={hero ? 6 : 5} fill="#fff" stroke={c} strokeWidth="2" />
+                    <circle cx={x(r.real_f1)} cy={cy} r={hero ? 7 : 5.5} fill={c} stroke="#fff" strokeWidth="2" />
+                    <text {...valuePos(x(Math.min(r.val_f1, r.real_f1)), x(Math.max(r.val_f1, r.real_f1)))} y={cy}
+                      className="chart-value" dominantBaseline="middle" fontWeight={hero ? 600 : 400}>
+                      {pct(r.real_f1, 0)} <tspan className="chart-sub">/ {pct(r.val_f1, 0)}</tspan>
+                    </text>
+                  </g>
+                )
+              })}
+            </svg>
+          </div>
+        )
+      })}
+      <svg viewBox={`0 0 ${RP.W} 22`} className="chart" aria-hidden="true">
+        {ticks.map((t) => <text key={t} x={x(t)} y={15} className="axis-text" textAnchor="middle">{Math.round(t * 100)} %</text>)}
       </svg>
       <p className="small real-summary">
-        Écart moyen réel − validation : <strong>{(100 * gap).toFixed(1)} points</strong>
-        {gap < -0.05 ? ' : la validation surestime nettement la performance.' : gap < 0 ? ' : la validation reste un bon indicateur.' : ''}
+        Modèles utilisés : écart moyen réel − validation <strong>{(100 * gapUsed).toFixed(1)} points</strong>
+        {gapUsed < -0.05 ? ' : la validation surestime nettement la performance.' : gapUsed < 0 ? ' : la validation reste un bon indicateur.' : '.'}
       </p>
-    </>
+      <p className="small real-summary">
+        Tous les CNN, F1 réel moyen :{' '}
+        {byArch.map((a, i) => (
+          <span key={a.arch}>{i > 0 && ' · '}<span className="series-dot" style={{ background: color[a.arch] }} aria-hidden="true" /><strong>{cnnName(a.arch)}</strong>{' '}
+            {pct(a.mean, 0)} <span className="chart-sub">({a.n} lot{a.n > 1 ? 's' : ''}, écart {(100 * a.gap).toFixed(1)} pts)</span></span>
+        ))}
+      </p>
+    </div>
   )
 }
 

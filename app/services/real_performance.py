@@ -4,10 +4,15 @@ Quand les annotations d'un lot arrivent, on compare aux vraies classes les préd
 modèles qui n'ont **pas** appris sur ce lot (le lot est absent de leur `train_lots`). C'est la seule
 mesure sur des données réellement nouvelles : la validation, elle, sert aussi à choisir le champion.
 
+Modèles évalués sur chaque lot :
+- ceux qui l'ont prédit et le champion en place à son arrivée (le modèle « en production ») ;
+- pour chaque CNN, sa dernière version qui n'avait pas vu ce lot : on compare ainsi tous les candidats
+  sur les mêmes images jamais vues, pas seulement le champion.
+
 Sources des prédictions :
 - celles stockées par l'étape « Inférence » de la pipeline (table predictions) ;
-- à défaut, pour le champion en place à l'arrivée du lot, on recharge ses poids et on prédit :
-  le modèle est déterministe, ce sont exactement les prédictions qu'il aurait faites.
+- à défaut, on recharge les poids et on prédit : le modèle est déterministe, ce sont exactement les
+  prédictions qu'il aurait faites.
 Une ligne par (lot, modèle) dans `real_performance`, comparée au F1 de validation du même modèle.
 """
 from __future__ import annotations
@@ -51,6 +56,32 @@ def _champion_at(conn, when: str) -> int | None:
     return json.loads(row["details"]).get("model_id") if row else None
 
 
+def _production_models(conn, lot: str, s: Settings) -> set[int]:
+    """Modèles qui ont réellement servi sur ce lot : prédictions stockées et champions à son arrivée."""
+    ids = {r[0] for r in conn.execute(
+        "SELECT DISTINCT p.model_id FROM predictions p JOIN images i ON i.id=p.image_id WHERE i.lot=?", (lot,))}
+    # Champions en place à l'arrivée du lot et à l'arrivée de ses annotations (date du labels.csv).
+    lot_row = conn.execute("SELECT created_at FROM lots WHERE name=?", (lot,)).fetchone()
+    moments = [lot_row["created_at"]] if lot_row else []
+    labels = s.data_dir / lot / s.labels_filename
+    if labels.exists():
+        moments.append(datetime.fromtimestamp(labels.stat().st_mtime, timezone.utc).strftime("%Y-%m-%d %H:%M:%S"))
+    for when in moments:
+        champion = _champion_at(conn, when)
+        if champion:
+            ids.add(champion)
+    return ids
+
+
+def _latest_unseen_per_architecture(conn, lot: str) -> set[int]:
+    """Pour chaque CNN, sa version la plus récente qui n'a jamais vu ce lot."""
+    latest: dict[str, int] = {}
+    for m in conn.execute("SELECT id, architecture, train_lots FROM models ORDER BY id"):
+        if _unseen(dict(m), lot):
+            latest[m["architecture"]] = m["id"]
+    return set(latest.values())
+
+
 def evaluate_lot(lot: str, settings: Settings | None = None) -> dict:
     s = settings or get_settings()
     with get_conn(s.db_path) as conn:
@@ -58,18 +89,7 @@ def evaluate_lot(lot: str, settings: Settings | None = None) -> dict:
             f"SELECT id, path, {', '.join(ATTRIBUTE_NAMES)} FROM images WHERE lot=? AND labeled=1 ORDER BY id", (lot,))]
         if len(images) < MIN_IMAGES:
             return {"lot": lot, "evaluated": [], "reason": "pas assez d'images annotées"}
-        lot_row = conn.execute("SELECT created_at FROM lots WHERE name=?", (lot,)).fetchone()
-        model_ids = {r[0] for r in conn.execute(
-            "SELECT DISTINCT p.model_id FROM predictions p JOIN images i ON i.id=p.image_id WHERE i.lot=?", (lot,))}
-        # Champions en place à l'arrivée du lot et à l'arrivée de ses annotations (date du labels.csv).
-        moments = [lot_row["created_at"]] if lot_row else []
-        labels = s.data_dir / lot / s.labels_filename
-        if labels.exists():
-            moments.append(datetime.fromtimestamp(labels.stat().st_mtime, timezone.utc).strftime("%Y-%m-%d %H:%M:%S"))
-        for when in moments:
-            champion = _champion_at(conn, when)
-            if champion:
-                model_ids.add(champion)
+        model_ids = _production_models(conn, lot, s) | _latest_unseen_per_architecture(conn, lot)
         models = {r["id"]: dict(r) for r in conn.execute(
             f"SELECT * FROM models WHERE id IN ({','.join('?' * len(model_ids))})", tuple(model_ids))} if model_ids else {}
 
@@ -138,7 +158,9 @@ def list_real_performance(settings: Settings | None = None) -> list[dict]:
                       r.source, r.created_at, m.architecture, m.version, m.val_mean_f1 AS val_f1,
                       m.val_exact_match AS val_exact, m.metrics_json AS val_metrics_json
                FROM real_performance r JOIN models m ON m.id=r.model_id ORDER BY r.lot, m.id""")]
+        production = {lot: _production_models(conn, lot, s) for lot in {r["lot"] for r in rows}}
     for r in rows:
+        r["production"] = r["model_id"] in production[r["lot"]]
         r["metrics"] = json.loads(r.pop("metrics_json"))
         r["val_metrics"] = json.loads(r.pop("val_metrics_json") or "{}")
     return rows

@@ -33,7 +33,7 @@ def run_lot(lot, archs):
     return dict(comp=comp, annot=annot, plan=plan, sel=sel, pred=pred, drift=drift, alert=alert)
 
 
-def test_full_pipeline(env):
+def test_full_pipeline(env, tmp_path):
     copy_lot("lot0", env.data_dir, 60, with_labels=True)
     copy_lot("lot2", env.data_dir, 20, with_labels=False)
 
@@ -47,13 +47,17 @@ def test_full_pipeline(env):
     assert champ["n_train"] + champ["n_val"] == 60 and '"lot0"' in champ["train_lots"]
     assert champ["checkpoint_path"].endswith("_v1.pt")
 
-    # Bouton « Prédire » : CSV au format labels.csv + confiances + modèle
+    # Bouton « Prédire » : CSV exactement au format labels.csv (relu par l'ingestion sans erreur)
     from app.services.inference import predictions_csv
+    from app.services.ingestion import read_labels
 
     content, info = predictions_csv("lot0")
     lines = content.strip().splitlines()
-    assert lines[0].startswith("filename,scale_type,dorsal_type,wing_type,pelvic_type,tail_type,eye_type,has_teeth,")
-    assert lines[0].endswith(",modele") and len(lines) == 61 and info["n_rows"] == 60
+    assert lines[0] == "filename,scale_type,dorsal_type,wing_type,pelvic_type,tail_type,eye_type,has_teeth"
+    assert len(lines) == 61 and info["n_rows"] == 60 and info["model"]
+    (tmp_csv := tmp_path / "pred.csv").write_text(content, newline="")
+    labels, errors = read_labels(tmp_csv)
+    assert len(labels) == 60 and not errors
 
     r2 = run_lot("lot2", ["cnn1_vgg"])
     assert not r2["plan"]["train"]  # aucune nouvelle étiquette : pas de réentraînement

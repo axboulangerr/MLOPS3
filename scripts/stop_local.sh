@@ -9,3 +9,9 @@ for f in .run/*.pid; do
   fi
   rm -f "$f"
 done
+# Processus d'Airflow qui survivent parfois au scheduler (exécuteur LocalExecutor, workers, tâches) :
+# relancé, le nouveau scheduler exécuterait alors certaines tâches en double (deux entraînements du même CNN).
+for pat in "airflow executor -- LocalExecutor" "airflow worker -- LocalExecutor" "airflow scheduler -- DagFileProcessorManager"; do
+  pkill -TERM -f "$pat" 2>/dev/null && echo "orphelins « $pat » arrêtés"
+done
+true

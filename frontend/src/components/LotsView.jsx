@@ -3,6 +3,7 @@ import { api } from '../services/api.js'
 import { isAlertStatus, isLiveStatus, pct, statusLabel } from '../utils/format.js'
 import { Status, useLoad } from './useLoad.jsx'
 import LotSimilarity from './LotSimilarity.jsx'
+import { pushNotification } from './ModelNotifications.jsx'
 
 const DECISION = {
   annotated: { label: 'Annoté', cls: 'ok' },
@@ -95,11 +96,12 @@ function Budget({ plan }) {
   )
 }
 
-// Prédit le lot avec le modèle champion et télécharge le CSV des classes prédites.
+// Prédit le lot avec le modèle champion et télécharge le CSV des classes prédites ; le succès est
+// annoncé par une notification (cloche), seule une erreur reste affichée à côté du bouton.
 function PredictButton({ lot }) {
-  const [state, setState] = useState({ busy: false, error: null, done: null })
+  const [state, setState] = useState({ busy: false, error: null })
   const run = async () => {
-    setState({ busy: true, error: null, done: null })
+    setState({ busy: true, error: null })
     try {
       const { blob, name, model, rows } = await api.predictLot(lot)
       const url = URL.createObjectURL(blob)
@@ -110,9 +112,10 @@ function PredictButton({ lot }) {
       a.click()
       a.remove()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
-      setState({ busy: false, error: null, done: `${rows} images · ${model}` })
+      setState({ busy: false, error: null })
+      pushNotification(`CSV de prédiction téléchargé : ${lot}`, `${rows} images · ${model}\n${name}`)
     } catch (e) {
-      setState({ busy: false, error: e.message, done: null })
+      setState({ busy: false, error: e.message })
     }
   }
   return (
@@ -121,7 +124,6 @@ function PredictButton({ lot }) {
         {state.busy ? 'Prédiction…' : 'Prédire'}
       </button>
       {state.error && <span className="predict-msg fail" role="alert">{state.error}</span>}
-      {state.done && <span className="predict-msg small" role="status">CSV téléchargé · {state.done}</span>}
     </span>
   )
 }

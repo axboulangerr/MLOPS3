@@ -8,6 +8,8 @@ x-airflow-common: &airflow-common
     AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
     AIRFLOW__CORE__MAX_ACTIVE_TASKS_PER_DAG: "4"
     AIRFLOW__SCHEDULER__MIN_FILE_PROCESS_INTERVAL: "30"
+    # API REST avec identifiants (bouton « Débloquer » du site), en plus de la session du navigateur.
+    AIRFLOW__API__AUTH_BACKENDS: airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session
     AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY:-change-me-leviathan}
     MLFLOW_TRACKING_URI: http://mlflow:5000
     PROJECT_ROOT: /opt/project
@@ -92,6 +94,8 @@ services:
       dockerfile: docker/api.Dockerfile
     image: leviathan-api:latest
     env_file: .env
+    environment:
+      AIRFLOW_API_URL: http://airflow-webserver:8080/api/v1
     volumes:
       - ./app:/opt/project/app
       - ./storage:/opt/project/storage

@@ -6,8 +6,9 @@ Chaque composant laisse un signe de vie dans la table `heartbeats` :
 
 `pipeline_health()` en déduit un état lisible par le site :
 - watcher silencieux depuis plus de WATCHER_LATE minutes  → « bloqué » (plus aucun lot ne serait détecté),
-  sauf pendant un entraînement qui donne signe de vie : en local, Airflow (exécuteur séquentiel, base SQLite)
-  n'exécute qu'une tâche à la fois, le watcher est donc « en pause » le temps de l'entraînement ;
+  sauf pendant un entraînement qui donne signe de vie : en local sans PostgreSQL, Airflow (exécuteur séquentiel,
+  base SQLite) n'exécute qu'une tâche à la fois, le watcher est donc « en pause » le temps de l'entraînement
+  (avec LocalExecutor, il continue de tourner) ;
 - entraînement sans nouvelle époque depuis STALL_FACTOR × durée moyenne d'une époque (et au moins
   STALL_MIN minutes) → « bloqué » ; plus de SLOW_FACTOR × sa durée habituelle → « anormalement long ».
 """
@@ -48,6 +49,8 @@ def pipeline_health(settings: Settings | None = None, now: datetime | None = Non
     now = now or datetime.now(timezone.utc)
     with get_conn(s.db_path) as conn:
         beats = {r["name"]: dict(r) for r in conn.execute("SELECT * FROM heartbeats")}
+        last_model = {r["architecture"]: r["at"] for r in conn.execute(
+            "SELECT architecture, MAX(created_at) AS at FROM models GROUP BY architecture")}
         usual = {r["architecture"]: r["t"] for r in conn.execute(
             "SELECT architecture, AVG(train_seconds) AS t FROM (SELECT architecture, train_seconds FROM models "
             "WHERE train_seconds IS NOT NULL ORDER BY id DESC LIMIT 30) GROUP BY architecture")}
@@ -59,6 +62,8 @@ def pipeline_health(settings: Settings | None = None, now: datetime | None = Non
             continue
         d = json.loads(b["details"] or "{}")
         arch, epoch, epochs = name[6:], d.get("epoch", 0), d.get("epochs") or 1
+        if last_model.get(arch) and last_model[arch] >= d.get("started_at", b["at"]):
+            continue  # signe de vie périmé : un modèle de ce CNN a été enregistré depuis le début de cet entraînement
         elapsed = _minutes_since(d.get("started_at", b["at"]), now)
         silent = _minutes_since(b["at"], now)
         per_epoch = elapsed / max(epoch, 1)

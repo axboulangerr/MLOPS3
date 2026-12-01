@@ -44,6 +44,22 @@ def prepare_training(trigger_lot: str | None, force: bool = False, settings: Set
     return {"train": True, "training_run_id": run_id, "dataset_version": version, "n_train": n_train, "n_val": n_val}
 
 
+def training_order(architectures: list[str], settings: Settings | None = None) -> list[str]:
+    """Ordre d'entraînement : du meilleur CNN au moins bon (F1 de validation de sa dernière version).
+
+    Le meilleur candidat est réentraîné en premier : c'est lui qui a le plus de chances de devenir
+    champion, son nouveau score est connu au plus tôt. Les CNN jamais entraînés passent en dernier,
+    dans l'ordre des candidats.
+    """
+    s = settings or get_settings()
+    with get_conn(s.db_path) as conn:
+        f1 = {r["architecture"]: r["val_mean_f1"] or 0.0 for r in conn.execute(
+            "SELECT architecture, val_mean_f1 FROM models m "
+            "WHERE id = (SELECT MAX(id) FROM models WHERE architecture = m.architecture)")}
+    rank = {a: i for i, a in enumerate(architectures)}
+    return sorted(architectures, key=lambda a: (a not in f1, -f1.get(a, 0.0), rank[a]))
+
+
 # ---------------------------------------------------------------- évaluation
 def predict_proba(model, rows: list[dict], settings: Settings | None = None, batch_size: int = 32):
     """Renvoie {attribut: matrice de probabilités (n, k)} dans l'ordre de `rows`."""

@@ -1,5 +1,7 @@
 # Léviathan : pipeline MLOps de classification d'attributs de poissons
 
+[![CI](https://github.com/axboulangerr/MLOPS3/actions/workflows/ci.yml/badge.svg)](https://github.com/axboulangerr/MLOPS3/actions/workflows/ci.yml)
+
 Chaque dessin de poisson (`app/data/lotN/*.png`, 260×160) est annoté selon 7 attributs morphologiques
 (`labels.csv`) :
 
@@ -39,16 +41,14 @@ app/data/lotN/  ──(lot_watcher, toutes les minutes)──▶  fish_mlops_pip
 
 reception_images ─┬─▶ stockage_caracteristiques_sqlite ─▶ comparaison_semantique ─▶ demande_annotations_prof
                   │      (ResNet-18 gelé → embeddings 512-d en SQLite)  (An vs Nn)
-                  └─▶ preparer_entrainement ─▶ train_cnn1_simple ─────────┐
-                                             ├▶ train_cnn2_resnet18 ──────┤ MLflow (params, métriques, modèle)
-                                             ├▶ train_cnn3_mobilenet_v3 ──┤
-                                             └▶ train_cnn4_efficientnet ──┘
-                                                       ▼
-                                   enregistrement_modeles_sqlite ─▶ choix_meilleur_modele (alias MLflow « champion »)
-                                                       ▼
-                                   inference_production ─▶ evidently_drift ─┬▶ publication_grafana
-                                                                            └▶ alerte_drift ──┐
-                                                                                              │
+                  ├─▶ inference_production (champion actuel) ─▶ evidently_drift ─┬▶ publication_grafana
+                  │                                                              └▶ alerte_drift ──┐
+                  └─▶ demande_entrainement (table train_requests, ne bloque pas le lot)            │
+                                ┆                                                                  │
+                                ▼  DAG train_models, en parallèle                                  │
+                      preparer_entrainement ─▶ train_cnn1 … train_cnn5 (MLflow)                     │
+                                ─▶ choix_meilleur_modele (alias « champion ») ─▶ reprédiction du lot│
+                                                                                                   │
      demande d'annotation ◀──────────────────────────────────────────────────────────────────┘
      le prof dépose labels.csv (ou annote dans le front) ─▶ lot_watcher ─▶ reception_images   (boucle « Alerte Drift »)
 ```
@@ -67,7 +67,7 @@ reception_images ─┬─▶ stockage_caracteristiques_sqlite ─▶ comparaiso
 | Inférence / Prédiction en production | `app/services/inference.py` (lot entier, table `predictions`, avec confiance) + API `POST /predict` |
 | Evidently IA | `app/services/drift.py` : `DataDriftPreset` sur les stats d'image, la PCA des embeddings et les prédictions/confiances du champion. Rapport HTML dans `storage/reports/` |
 | Grafana | datasource SQLite et dashboard « Léviathan » provisionnés (`grafana/`) |
-| Alerte Drift → Réception | `raise_drift_alert` : table `alerts` + webhook optionnel (`ALERT_WEBHOOK_URL`) + nouvelle demande d'annotation. Le `labels.csv` du prof relance la pipeline, qui réentraîne |
+| Alerte Drift → Réception | `raise_drift_alert` : table `alerts` + webhook optionnel (`ALERT_WEBHOOK_URL`) + nouvelle demande d'annotation. Le `labels.csv` du prof relance la pipeline, qui demande un réentraînement (DAG `train_models`) |
 
 Le réentraînement n'a lieu que si les données étiquetées ont changé (`dataset_version`).
 Un lot non étiqueté passe donc par la prédiction et le drift, sans réentraînement.
@@ -122,6 +122,7 @@ Chaque dossier a son propre README, qui explique son rôle et son fonctionnement
 | [tests/](tests/README.md) | Ce que vérifie chaque fichier de tests |
 | [grafana/](grafana/README.md) | Le tableau de bord de surveillance |
 | [docker/](docker/README.md) | Les images Docker |
+| `.github/workflows/ci.yml` | Intégration continue : tests Python et compilation du front à chaque push |
 
 `storage/` (non versionné) contient la base `mlops.db`, les poids entraînés, les rapports Evidently et les données MLflow.
 
@@ -131,8 +132,9 @@ Chaque dossier a son propre README, qui explique son rôle et son fonctionnement
 2. Moins d'une minute plus tard, `lot_watcher` déclenche `fish_mlops_pipeline` (visible dans Airflow).
 3. Si le lot n'a pas de `labels.csv` : prédictions du champion, rapport de drift et demande d'annotation
    (`app/data/lot3/annotations_request.csv`, à compléter puis renommer en `labels.csv`).
-4. Quand le `labels.csv` est déposé, la pipeline repart : réentraînement des CNN, puis nouveau
-   champion s'il est meilleur.
+4. Quand le `labels.csv` est déposé, la pipeline repart et demande un réentraînement, qui tourne à part
+   (DAG `train_models`) : nouveau champion s'il est meilleur, puis reprédiction du lot. Les lots déposés
+   entre-temps sont traités sans attendre la fin de l'entraînement.
 
 ## Tests
 

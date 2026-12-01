@@ -58,7 +58,7 @@ def predict_lot(lot: str, settings: Settings | None = None) -> dict:
                            created_at) VALUES (?,?,?,?,?,?)""",
                     (r["id"], champion["id"], a, p["value"], p["confidence"], ts),
                 )
-        conn.execute("UPDATE lots SET status=CASE WHEN status='awaiting_annotation' THEN status ELSE 'predicted' END,"
+        conn.execute("UPDATE lots SET status=CASE WHEN status IN ('awaiting_annotation', 'done') THEN status ELSE 'predicted' END,"
                      " updated_at=? WHERE name=?", (ts, lot))
     summary = {"lot": lot, "n_predicted": len(rows), "model_id": champion["id"],
                "architecture": champion["architecture"],
@@ -97,8 +97,8 @@ def predict_image(image, settings: Settings | None = None) -> dict:
 def predictions_csv(lot: str, settings: Settings | None = None) -> tuple[str, dict]:
     """Prédit le lot avec le champion actuel et renvoie (CSV, résumé).
 
-    Colonnes : filename + les 7 attributs (même format que labels.csv, réutilisable tel quel),
-    puis la confiance de chaque prédiction, puis le modèle utilisé.
+    Même format que labels.csv (filename + les 7 attributs), réutilisable tel quel. Le modèle utilisé
+    n'est pas dans le fichier : il est renvoyé dans le résumé (nom du fichier, en-tête X-Model).
     """
     import csv
     import io
@@ -110,20 +110,18 @@ def predictions_csv(lot: str, settings: Settings | None = None) -> tuple[str, di
     with get_conn(s.db_path) as conn:
         champ = conn.execute("SELECT architecture, version FROM models WHERE id=?", (summary["model_id"],)).fetchone()
         rows = conn.execute(
-            """SELECT i.filename, p.attribute, p.predicted, p.confidence FROM predictions p
+            """SELECT i.filename, p.attribute, p.predicted FROM predictions p
                JOIN images i ON i.id = p.image_id WHERE i.lot=? AND p.model_id=? ORDER BY i.filename""",
             (lot, summary["model_id"])).fetchall()
     by_file: dict[str, dict] = {}
     for r in rows:
-        by_file.setdefault(r["filename"], {})[r["attribute"]] = (r["predicted"], r["confidence"])
+        by_file.setdefault(r["filename"], {})[r["attribute"]] = r["predicted"]
     name = re.sub(r"^cnn\d+_", "", champ["architecture"])  # nom affiché : cnn1_vgg → vgg
     model_label = f"{name} v{champ['version']}" if champ["version"] else name
 
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["filename", *ATTRIBUTE_NAMES, *[f"confiance_{a}" for a in ATTRIBUTE_NAMES], "modele"])
+    w.writerow(["filename", *ATTRIBUTE_NAMES])
     for fname in sorted(by_file):
-        preds = by_file[fname]
-        w.writerow([fname, *[preds[a][0] for a in ATTRIBUTE_NAMES],
-                    *[f"{preds[a][1]:.4f}" for a in ATTRIBUTE_NAMES], model_label])
+        w.writerow([fname, *[by_file[fname][a] for a in ATTRIBUTE_NAMES]])
     return buf.getvalue(), {**summary, "model": model_label, "n_rows": len(by_file)}

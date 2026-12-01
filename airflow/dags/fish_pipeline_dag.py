@@ -1,13 +1,16 @@
 """Pipeline MLOps d'un lot d'images de poissons (schéma « AIRFLOW » du projet).
 
-    reception_images ─┬─> stockage_caracteristiques_sqlite ─> comparaison_semantique ─> demande_annotations_prof
+    reception_images ─┬─> stockage_caracteristiques_sqlite ─┬─> comparaison_semantique ─> demande_annotations_prof
+                      │                                     └─> inference_production (champion actuel)
+                      │                                           ─> evidently_drift ─> publication_grafana
+                      │                                                              ─> alerte_drift
                       ├─> evaluation_performance_reelle (annotations reçues : prédictions passées vs vérité)
-                      │
-                      └─> preparer_entrainement ─> train_cnn1..4 ─> enregistrement_modeles_sqlite
-                                                                  └─> choix_meilleur_modele (MLflow)
-                                                                        ─> inference_production
-                                                                        ─> evidently_drift ─> publication_grafana
-                                                                                           ─> alerte_drift
+                      └─> demande_entrainement ··> DAG `train_models` (train_cnn1..5 ─> choix_meilleur_modele)
+
+L'entraînement (plusieurs heures) n'est plus fait ici : la pipeline dépose une demande dans
+`train_requests` et se termine ; `lot_watcher` la confie au DAG `train_models`. Un nouveau lot n'attend
+donc jamais la fin d'un entraînement. Si le nouveau champion change, `train_models` reprédit le lot.
+
 L'alerte drift relance une demande d'annotation ; quand le professeur dépose labels.csv,
 le DAG `lot_watcher` relance cette pipeline (boucle « Alerte Drift → Réception des images »).
 
@@ -21,8 +24,6 @@ from airflow.decorators import dag, task
 from airflow.exceptions import AirflowSkipException
 from airflow.models.param import Param
 from airflow.utils.trigger_rule import TriggerRule
-
-from app.core.candidates import ARCHITECTURES  # CNN 1 à 4 : écrits à la main, entraînés de zéro
 
 
 def _lot(context) -> str:
@@ -106,52 +107,24 @@ def fish_mlops_pipeline():
 
     # ------------------------------------------------ branche « modèles »
     @task
-    def preparer_entrainement(ingest: dict, **context) -> dict:
-        from app.core.process import run_isolated
+    def demande_entrainement(ingest: dict, **context) -> dict:
+        # Demande seulement : l'entraînement tourne dans le DAG `train_models`, sans retenir ce lot.
+        from app.services.train_requests import request_lot_training
 
-        force = bool((context["dag_run"].conf or {}).get("force_retrain") or context["params"]["force_retrain"])
-        res = run_isolated("app.services.training:prepare_training", ingest["lot"], force=force)
-        _event(ingest["lot"], "preparer_entrainement", "success" if res["train"] else "skipped", res)
+        conf = context["dag_run"].conf or {}
+        force = bool(conf.get("force_retrain") or context["params"]["force_retrain"])
+        if not force and not ingest.get("n_labeled"):
+            # Lot sans annotations : rien de nouveau à apprendre, pas de run train_models inutile.
+            _event(ingest["lot"], "demande_entrainement", "skipped", "lot sans annotations")
+            raise AirflowSkipException("lot sans annotations : pas d'entraînement à demander")
+        req = request_lot_training(ingest["lot"], force=force, architectures=conf.get("architectures"))
+        res = {"request_id": req["id"], "deduplicated": req["deduplicated"], "force": force}
+        _event(ingest["lot"], "demande_entrainement", "success", res)
         return res
 
-    @task(retries=0, execution_timeout=pendulum.duration(hours=3))
-    def train_cnn(arch: str, plan: dict, **context) -> dict:
-        from app.core.process import run_isolated
-
-        if not plan["train"]:
-            raise AirflowSkipException(plan["reason"])
-        only = (context["dag_run"].conf or {}).get("architectures")
-        if only and arch not in only:
-            raise AirflowSkipException(f"{arch} non demandé (conf architectures={only})")
-        return run_isolated("app.services.training:train_architecture", arch, plan["training_run_id"],
-                            plan["dataset_version"])
-
-    # ALL_DONE : si un CNN échoue, les autres candidats restent sélectionnables.
-    @task(trigger_rule=TriggerRule.ALL_DONE)
-    def enregistrement_modeles_sqlite(results: list[dict]) -> list[dict]:
-        # Les modèles sont insérés dans la table `models` par chaque tâche d'entraînement ;
-        # on consolide ici le classement du run (visible dans Airflow et Grafana).
-        board = sorted((r for r in results if r), key=lambda r: r["val_mean_f1"], reverse=True)
-        for r in board:
-            print(f"{r['architecture']:<20} mean_f1={r['val_mean_f1']:.4f} exact={r['val_exact_match']:.4f}")
-        return board
-
-    @task(trigger_rule=TriggerRule.NONE_FAILED)
-    def choix_meilleur_modele(plan: dict, ingest: dict, _trained: list | None = None) -> dict:
-        from app.core.process import run_isolated
-
-        run_id = plan.get("training_run_id") if plan["train"] else None
-        res = run_isolated("app.services.selection:select_best_model", run_id)
-        champ = res.get("champion") or {}
-        _event(ingest["lot"], "choix_meilleur_modele", "success",
-               {"changed": res["changed"], "champion": champ.get("architecture"), "id": champ.get("id"),
-                "leaderboard": res.get("leaderboard")})
-        return {"changed": res["changed"], "champion_id": champ.get("id"),
-                "architecture": champ.get("architecture"), "leaderboard": res.get("leaderboard", [])}
-
     # ------------------------------------------------ production & monitoring
-    @task(trigger_rule=TriggerRule.NONE_FAILED)
-    def inference_production(ingest: dict, _selection: dict, _features: dict) -> dict:
+    @task
+    def inference_production(ingest: dict, _features: dict) -> dict:
         from app.core.process import run_isolated
 
         res = run_isolated("app.services.inference:predict_lot", ingest["lot"])
@@ -202,12 +175,9 @@ def fish_mlops_pipeline():
 
     evaluation_performance_reelle(ingest)
 
-    plan = preparer_entrainement(ingest)
-    trained = [train_cnn.override(task_id=f"train_{arch}")(arch, plan) for arch in ARCHITECTURES]
-    registered = enregistrement_modeles_sqlite(trained)
-    selection = choix_meilleur_modele(plan, ingest, registered)
+    demande_entrainement(ingest)
 
-    pred = inference_production(ingest, selection, features)
+    pred = inference_production(ingest, features)
     drift = evidently_drift(ingest, pred)
     publication_grafana(drift)
     alerte_drift(drift)

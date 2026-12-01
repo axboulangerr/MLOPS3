@@ -18,4 +18,5 @@ Chaque test tourne dans un **environnement jetable** (`conftest.py`, fixture `en
 | `test_train_requests.py` | Demandes d'entraînement depuis le site : un CNN, tous, une seule à la fois |
 | `test_drift_calibration.py` | Drift calibré sur des données synthétiques : même loi → stable, décalage → drift, baisse de confiance seule → drift |
 | `test_health_realperf.py` | Santé de la pipeline (watcher muet, entraînement lent puis figé, watcher en pause pendant un entraînement) ; performance réelle limitée aux lots jamais vus |
+| `test_selection_significance.py` | Champion conservé si l'écart n'est pas significatif, remplacé sinon ; F1 du bootstrap identique à scikit-learn |
 | `test_docs.py` | Page README : découverte des fichiers et rendu Markdown sans HTML exécutable |

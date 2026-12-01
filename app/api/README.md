@@ -14,7 +14,7 @@ L'API ne fait pas tourner la pipeline elle-même : elle **lit la base** et **dé
 | `GET /lots/annotation-plan` | `routes/lots.py` | Plan d'annotation et budget |
 | `GET /lots/similarity` | `routes/lots.py` | Matrice de similarité entre lots |
 | `GET /lots/{lot}/images` | `routes/lots.py` | Images d'un lot |
-| `POST /lots/{lot}/predict` | `routes/lots.py` | CSV des prédictions du champion pour le lot |
+| `POST /lots/{lot}/predict` | `routes/lots.py` | CSV des prédictions du champion pour le lot, au format `labels.csv` |
 | `GET /images`, `/images/{id}`, `/images/{id}/file` | `routes/images.py` | Galerie : filtres, fiche d'une image, fichier image |
 | `GET /images/{id}/attention?arch=…&attribute=…` | `routes/images.py` | Carte d'attention d'un CNN pour un attribut (image PNG + prédiction) |
 | `GET /models`, `/models/architectures`, `/models/champion` | `routes/models.py` | Versions de chaque CNN, schéma des couches, champion |
@@ -22,6 +22,7 @@ L'API ne fait pas tourner la pipeline elle-même : elle **lit la base** et **dé
 | `GET /drift`, `/drift/{id}/report`, `/alerts`, `/events` | `routes/monitoring.py` | Analyses de drift (statut calibré), alertes, journal de la pipeline |
 | `POST /alerts/{id}/acknowledge` | `routes/monitoring.py` | Marquer une alerte comme traitée |
 | `GET /pipeline/health` | `routes/monitoring.py` | Santé de la pipeline : watcher, entraînements en cours, problèmes détectés |
+| `GET /models/uncertainty` | `routes/models.py` | Intervalle de confiance à 95 % du F1 de la dernière version de chaque CNN |
 | `GET /models/real-performance` | `routes/models.py` | Performance réelle de chaque modèle sur les lots annotés qu'il n'avait jamais vus |
 | `GET /annotations/…`, `POST /annotations/{lot}` | `routes/annotations.py` | Enregistrer des annotations |
 | `POST /predict` | `routes/predict.py` | Prédire une image envoyée |

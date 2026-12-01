@@ -50,6 +50,9 @@ class Settings:
     novelty_quantile: float = field(default_factory=lambda: _env_float("NOVELTY_QUANTILE", 0.05))
     # Drift calibré (app/services/drift.py) : risque d'erreur par lot, part minimale de colonnes en écart,
     # nombre de pseudo-lots tirés dans la référence pour estimer l'écart dû au hasard.
+    # Changement de champion seulement si le candidat bat le champion dans au moins cette part des
+    # rééchantillonnages appariés de la validation (app/services/evaluation.py).
+    champion_confidence: float = field(default_factory=lambda: _env_float("CHAMPION_CONFIDENCE", 0.95))
     drift_alpha: float = field(default_factory=lambda: _env_float("DRIFT_ALPHA", 0.05))
     drift_share_threshold: float = field(default_factory=lambda: _env_float("DRIFT_SHARE_THRESHOLD", 0.2))
     drift_null_draws: int = field(default_factory=lambda: _env_int("DRIFT_NULL_DRAWS", 200))
@@ -57,6 +60,11 @@ class Settings:
 
     # Watcher : un lot n'est pris que si ses fichiers sont stables depuis N secondes.
     lot_stable_seconds: int = field(default_factory=lambda: _env_int("LOT_STABLE_SECONDS", 20))
+
+    # API REST d'Airflow (bouton « Débloquer » du site) : mêmes identifiants que l'interface.
+    airflow_api_url: str = field(default_factory=lambda: os.getenv("AIRFLOW_API_URL", "http://127.0.0.1:8080/api/v1"))
+    airflow_user: str = field(default_factory=lambda: os.getenv("AIRFLOW_ADMIN_USER", "admin"))
+    airflow_password: str = field(default_factory=lambda: os.getenv("AIRFLOW_ADMIN_PASSWORD", "admin"))
 
     @property
     def db_path(self) -> Path:

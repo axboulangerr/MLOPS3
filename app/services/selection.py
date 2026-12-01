@@ -1,7 +1,12 @@
 """Étape « Choix du meilleur modèle » (via MLflow) .
 
-Les 4 candidats du run et le champion en place sont comparés sur le *même* jeu de
+Les candidats du run et le champion en place sont comparés sur le *même* jeu de
 validation courant (le champion est ré-évalué, car la validation grandit avec les lots).
+
+Le meilleur candidat ne remplace le champion que si l'écart est **significatif** : il doit le battre
+dans au moins CHAMPION_CONFIDENCE (95 %) des rééchantillonnages appariés de la validation
+(evaluation.paired_comparison). Sur ~50 images, un demi-point d'écart n'est souvent que du bruit :
+changer de champion pour si peu ferait varier les prédictions sans raison.
 Le gagnant devient champion : flag SQLite + alias `champion` dans le Model Registry MLflow.
 """
 from __future__ import annotations
@@ -72,6 +77,17 @@ def select_best_model(training_run_id: int | None, settings: Settings | None = N
 
     scored.sort(key=lambda c: c["mean_f1"], reverse=True)
     best = scored[0]
+    comparison = None
+    incumbent = next((c for c in scored if c.get("incumbent")), None)
+    if incumbent and best is not incumbent:
+        from app.services.evaluation import paired_comparison
+
+        comparison = paired_comparison(best["id"], incumbent["id"], s)
+        if comparison["p_better"] < s.champion_confidence:
+            log.info("%s (%.4f) devant le champion (%.4f) mais écart non significatif (P=%.2f < %.2f) : champion conservé",
+                     best["architecture"], best["mean_f1"], incumbent["mean_f1"], comparison["p_better"],
+                     s.champion_confidence)
+            best = incumbent
     leaderboard = [{k: v for k, v in c.items() if k != "row"} for c in scored]
     changed = not best.get("incumbent", False)
 
@@ -90,4 +106,4 @@ def select_best_model(training_run_id: int | None, settings: Settings | None = N
         log.info("le champion en place reste meilleur (#%s)", best["id"])
 
     mark_training_run(training_run_id, "done", s)
-    return {"changed": changed, "champion": get_champion(s), "leaderboard": leaderboard}
+    return {"changed": changed, "champion": get_champion(s), "leaderboard": leaderboard, "comparison": comparison}

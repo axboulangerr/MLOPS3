@@ -491,6 +491,12 @@ button:active:not(:disabled) { scale: 0.97; }
 /* Santé de la pipeline (en-tête) */
 .pipeline-status { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink-soft); text-decoration: none; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); white-space: nowrap; }
 .pipeline-status:hover { border-color: var(--accent); color: var(--ink); }
+.pipeline-status-wrap { display: inline-flex; align-items: center; gap: 6px; }
+.unblock-btn { font: inherit; font-size: 12.5px; font-weight: 600; padding: 4px 12px; border-radius: 999px; border: 1px solid #c62828;
+  background: #c62828; color: #fff; cursor: pointer; white-space: nowrap; }
+.unblock-btn:hover:not(:disabled) { background: #a61f1f; }
+.unblock-btn:focus-visible { outline: 2px solid #c62828; outline-offset: 2px; }
+.unblock-btn:disabled { opacity: 0.7; cursor: progress; }
 .pipeline-dot { width: 8px; height: 8px; border-radius: 50%; background: #9db3c4; }
 .pipeline-status.ok .pipeline-dot { background: #1e9e6a; animation: breathe-ok 2.6s ease-out infinite; }
 .pipeline-status.slow { color: #8a5a00; border-color: #e0a100; background: #fff6dc; }
@@ -506,6 +512,17 @@ button:active:not(:disabled) { scale: 0.97; }
 .dot-key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); margin-right: 6px; vertical-align: -1px; }
 .dot-key.hollow { background: #fff; border: 2px solid var(--accent); width: 8px; height: 8px; }
 .real-summary { margin: 8px 0 0; color: var(--ink-soft); }
+.realperf-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.realperf-lot { border-top: 1px solid var(--line); padding: 4px 0; }
+.realperf-lot:first-of-type { border-top: 0; }
+.realperf-head { display: flex; align-items: baseline; gap: 6px; width: 100%; padding: 6px 4px; border: 0; border-radius: 6px;
+  background: none; color: var(--ink); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.realperf-head:hover:not(:disabled) { background: var(--accent-soft); }
+.realperf-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.realperf-head:disabled { cursor: default; }
+.realperf-caret { width: 12px; color: var(--accent); }
+.realperf-more { margin-left: auto; font-size: 12px; color: var(--accent); }
+.real-summary .series-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: 1px; }
 
 /* Historique des notifications (panneau de la cloche) */
 .bell-wrap { position: relative; }
@@ -528,3 +545,7 @@ button:active:not(:disabled) { scale: 0.97; }
 .notif-settings { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px 12px; border-top: 1px solid var(--line); background: var(--paper); }
 .switch { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
 .switch input { accent-color: var(--accent); width: 15px; height: 15px; }
+
+.chart-note { margin: 8px 0 0; color: var(--ink-soft); }
+
+

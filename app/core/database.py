@@ -241,6 +241,10 @@ MIGRATIONS = {
         "ref_confidence": "REAL",      # confiance du champion sur ses images de validation
         "confidence_floor": "REAL",    # en dessous : baisse de confiance significative
     },
+    "train_requests": {
+        "lot": "TEXT",                 # lot dont l'arrivée a demandé l'entraînement ; NULL = bouton du front
+        "force": "INTEGER",            # 1 : entraîner même si les données annotées n'ont pas changé
+    },
 }
 
 

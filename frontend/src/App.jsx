@@ -68,7 +68,7 @@ export default function App() {
         <header className="context">
           <h1 key={current.id}>{current.label}</h1>
           <span className="context-right">
-          <PipelineStatus pipeline={notifications.pipeline} />
+          <PipelineStatus pipeline={notifications.pipeline} onChange={notifications.refreshHealth} />
           <NotificationBell {...notifications} />
           <span className={`champion${champ ? ' live' : ''}`}>
             {health?.status === 'down'

@@ -1,10 +1,13 @@
 """Étape « Comparaison sémantique img An / Nn ».
 
-An = images déjà connues (lots étiquetés, hors lot courant), Nn = images du nouveau lot.
+An = images déjà connues, Nn = images du nouveau lot. Connues = toutes les images des lots dont un
+échantillon a été annoté (hors lot courant) : le plan d'annotation ne fait annoter qu'une partie d'un lot
+en considérant que cet échantillon couvre le style du lot entier ; on reste cohérent avec cette hypothèse,
+sinon un lot proche de la moitié non annotée d'un lot échantillonné paraîtrait « nouveau » à tort.
 Pour chaque image nouvelle : similarité cosinus au plus proche voisin connu et au centroïde.
-Seuil de nouveauté = quantile bas des similarités plus-proche-voisin *à l'intérieur* de An
+Seuil de nouveauté = quantile bas des similarités plus-proche-voisin *à l'intérieur* des images annotées
 (leave-one-out) : une image est « nouvelle » si elle est plus loin de An que ne le sont
-95 % des images de An entre elles.
+95 % des images annotées entre elles.
 """
 from __future__ import annotations
 
@@ -16,6 +19,10 @@ from app.core.logging import get_logger
 from app.services.features import load_embeddings
 
 log = get_logger(__name__)
+
+
+# Lots dont au moins une image est annotée : leur échantillon annoté couvre tout le lot.
+SAMPLED_LOTS = "i.lot IN (SELECT lot FROM images WHERE labeled = 1)"
 
 
 def novelty_threshold(ref: np.ndarray, quantile: float) -> float:
@@ -76,7 +83,7 @@ def lot_similarity_matrix(settings: Settings | None = None) -> dict:
 def semantic_comparison(lot: str, settings: Settings | None = None) -> dict:
     s = settings or get_settings()
     new_rows, new_emb = load_embeddings("i.lot = ?", (lot,), s)
-    ref_rows, ref_emb = load_embeddings("i.lot != ? AND i.labeled = 1", (lot,), s)
+    ref_rows, ref_emb = load_embeddings(f"i.lot != ? AND {SAMPLED_LOTS}", (lot,), s)
     ts = utcnow()
 
     if not new_rows:
@@ -94,7 +101,8 @@ def semantic_comparison(lot: str, settings: Settings | None = None) -> dict:
                 )
         return {"lot": lot, "n_images": len(new_rows), "reference_size": 0, "n_novel": 0, "novel_share": 0.0}
 
-    thr = novelty_threshold(ref_emb, s.novelty_quantile)
+    labeled = [i for i, r in enumerate(ref_rows) if r["labeled"]]
+    thr = novelty_threshold(ref_emb[labeled], s.novelty_quantile)
     res = compare(new_emb, ref_emb, thr)
     with get_conn(s.db_path) as conn:
         for i, r in enumerate(new_rows):

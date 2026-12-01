@@ -41,7 +41,9 @@ Chaque module correspond à une case du schéma Airflow. Les fonctions sont appe
 - `prepare_training` : réentraîne **seulement si l'empreinte des données annotées a changé** (ou si l'entraînement est forcé). Un lot sans `labels.csv` ne déclenche donc aucun entraînement ;
 - `train_architecture` : entraîne un CNN, l'évalue sur la validation, enregistre une **nouvelle version** (`v1`, `v2`…) en base, ses poids dans `storage/models/` et le run dans MLflow.
 
-**`selection.py`** compare les CNN du run au champion en place, **réévalué sur la validation actuelle** (elle grandit avec les lots). Le meilleur F1 macro devient champion, en base et avec l'alias `champion` dans le registre MLflow.
+**`selection.py`** compare les CNN du run au champion en place, **réévalué sur la validation actuelle** (elle grandit avec les lots). Le meilleur candidat ne devient champion que si l'écart est **significatif** : il doit battre le champion dans au moins 95 % des rééchantillonnages appariés de la validation (`CHAMPION_CONFIDENCE`). Sur ~50 images, un demi-point d'écart n'est souvent que du bruit. Le champion est enregistré en base et avec l'alias `champion` dans le registre MLflow.
+
+**`evaluation.py`** évalue un modèle image par image sur la validation actuelle : **intervalle de confiance à 95 %** du F1 (bootstrap vectorisé, 2 000 rééchantillonnages) et **comparaison appariée** de deux modèles, utilisée par `selection.py`.
 
 **`real_performance.py`** mesure la **performance réelle** : quand les annotations d'un lot arrivent, les prédictions des modèles qui n'avaient jamais vu ce lot (absent de leur `train_lots`) sont comparées à la vérité. Si les prédictions stockées manquent (champion de l'époque), elles sont recalculées avec ses poids. Résultat dans `real_performance`, comparé au F1 de validation dans la page Performances.
 
@@ -53,7 +55,7 @@ Chaque module correspond à une case du schéma Airflow. Les fonctions sont appe
 
 ## Production et surveillance
 
-**`inference.py`** prédit chaque image d'un lot avec le champion (étape de la pipeline) et produit le CSV du bouton « Prédire » : une colonne par attribut, puis la confiance de chaque prédiction.
+**`inference.py`** prédit chaque image d'un lot avec le champion (étape de la pipeline) et produit le CSV du bouton « Prédire », au même format que `labels.csv` (`filename` + une colonne par attribut) ; le modèle utilisé figure dans le nom du fichier.
 
 **`drift.py`** compare le lot reçu aux images ayant servi à l'entraînement, sur 21 colonnes : statistiques d'image (luminosité, contraste, part d'encre, contours), 10 composantes principales des embeddings, classes prédites par le champion. Evidently produit le rapport HTML ; la décision est **calibrée sur les données** :
 

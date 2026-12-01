@@ -6,8 +6,10 @@ Contraintes :
 - on choisit *combien* d'images annoter dans un lot, pas *lesquelles* : l'échantillon est quelconque.
 
 Méthode :
-1. Couvert = embeddings CNN des images déjà annotées. Une image est « nouvelle » si elle n'a aucun
-   voisin couvert au-delà du seuil de similarité (même seuil que la comparaison sémantique).
+1. Couvert = embeddings CNN de tous les lots dont un échantillon est annoté (l'hypothèse de l'étape 3 :
+   l'échantillon couvre le style du lot entier). Une image est « nouvelle » si elle n'a aucun voisin
+   couvert au-delà du seuil de similarité (seuil calculé sur les images annotées, comme la comparaison
+   sémantique).
 2. Pour chaque lot, on simule des tirages aléatoires (puisqu'on ne choisit pas les images) et on
    cherche le plus petit nombre k d'images annotées qui couvre COVERAGE_TARGET (90 %) de ses
    images nouvelles dans 80 % des tirages.
@@ -80,8 +82,11 @@ def plan_annotations(settings: Settings | None = None) -> dict:
     idx_lot = {lot["name"]: [i for i, r in enumerate(rows) if r["lot"] == lot["name"]] for lot in lots}
     unl = {name: emb[[i for i in ids if not rows[i]["labeled"]]] for name, ids in idx_lot.items()}
     labeled_idx = [i for i, r in enumerate(rows) if r["labeled"]]
-    covered = emb[labeled_idx] if labeled_idx else np.zeros((0, dim), dtype=np.float32)
-    threshold = novelty_threshold(covered, s.novelty_quantile) if len(covered) >= 2 else 1.0
+    threshold = novelty_threshold(emb[labeled_idx], s.novelty_quantile) if len(labeled_idx) >= 2 else 1.0
+    # Un lot échantillonné compte en entier : c'est ce que le plan a supposé en lui allouant k < n images.
+    sampled = {rows[i]["lot"] for i in labeled_idx}
+    covered_idx = [i for i, r in enumerate(rows) if r["lot"] in sampled]
+    covered = emb[covered_idx] if covered_idx else np.zeros((0, dim), dtype=np.float32)
 
     spent = sum(lot["n_labeled"] for lot in lots if lot["name"] not in p["free_lots"])
     remaining = p["budget"] - spent

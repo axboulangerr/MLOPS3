@@ -69,3 +69,14 @@ def pipeline_health() -> dict:
     from app.services.health import pipeline_health as health
 
     return health()
+
+
+@router.post("/pipeline/unblock")
+def pipeline_unblock() -> dict:
+    """Débloque la pipeline : arrête les tâches Airflow figées signalées par /pipeline/health."""
+    from app.services.unblock import AirflowError, unblock_pipeline
+
+    try:
+        return unblock_pipeline()
+    except AirflowError as e:
+        raise HTTPException(status_code=502, detail=str(e)) from e

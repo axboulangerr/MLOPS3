@@ -72,3 +72,11 @@ def real_performance() -> list[dict]:
     from app.services.real_performance import list_real_performance
 
     return list_real_performance()
+
+
+@router.get("/uncertainty")
+def uncertainty() -> list[dict]:
+    """Intervalle de confiance à 95 % du F1 (bootstrap sur la validation) de la dernière version de chaque CNN."""
+    from app.services.evaluation import uncertainty_latest
+
+    return uncertainty_latest()

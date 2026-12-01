@@ -1,7 +1,8 @@
 """Surveille app/data : chaque nouveau dossier `lot*` (ou un labels.csv ajouté/modifié)
 déclenche une exécution de la pipeline `fish_mlops_pipeline` pour ce lot.
 
-Confie aussi au DAG `train_models` les entraînements demandés depuis le front (table train_requests).
+Confie aussi au DAG `train_models` les entraînements demandés (table train_requests) : depuis le front,
+ou par la pipeline d'un lot dont les annotations ont changé.
 
 Le lot n'est marqué « pris en charge » qu'une fois le déclenchement réussi : si Airflow
 refuse le déclenchement, le lot sera retenté à la minute suivante.
@@ -57,12 +58,14 @@ def lot_watcher():
         triggered = []
         for req in pending_requests():
             run_id = f"train__{req['id']}__{pendulum.now('UTC').format('YYYYMMDDTHHmmss')}"
-            conf = {"request_id": req["id"]}
+            conf = {"request_id": req["id"], "force": req["force"]}
             if req["architectures"]:
                 conf["architectures"] = req["architectures"]
+            if req.get("lot"):
+                conf["lot"] = req["lot"]
             trigger_dag(dag_id=TRAIN_DAG_ID, run_id=run_id, conf=conf, replace_microseconds=False)
             update_request(req["id"], status="queued", airflow_run_id=run_id)
-            print(f"→ entraînement {req['architectures'] or 'tous les CNN'} : run {run_id}")
+            print(f"→ entraînement {req['architectures'] or 'tous les CNN'} ({req.get('lot') or 'front'}) : run {run_id}")
             triggered.append({"request_id": req["id"], "run_id": run_id})
         return triggered
 

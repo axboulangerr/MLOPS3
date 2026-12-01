@@ -33,7 +33,8 @@ def test_training_slow_then_stalled(env):
         training_run(conn)
         conn.execute("INSERT INTO models(training_run_id, architecture, version, checkpoint_path, dataset_version, "
                      "val_mean_f1, val_exact_match, metrics_json, train_seconds, created_at) "
-                     "VALUES (1,'cnn1_vgg',1,'','x',0.7,0.1,'{}',600,?)", (utcnow(),))
+                     "VALUES (1,'cnn1_vgg',1,'','x',0.7,0.1,'{}',600,?)",
+                     ((NOW - timedelta(hours=2)).strftime("%Y-%m-%d %H:%M:%S"),))  # version précédente
     started = (NOW - timedelta(minutes=30)).strftime("%Y-%m-%d %H:%M:%S")
     beat("train:cnn1_vgg", {"epoch": 50, "epochs": 60, "started_at": started}, env)
     h = pipeline_health(env, now=NOW + timedelta(seconds=5))
@@ -49,6 +50,21 @@ def test_training_slow_then_stalled(env):
     assert h["watcher"]["state"] == "paused" and h["trainings"][0]["state"] == "slow"
     clear("train:cnn1_vgg", env)
     assert pipeline_health(env)["trainings"] == []
+
+
+def test_stale_training_heartbeat_ignored(env):
+    """Un entraînement tué sans effacer son signe de vie ne fait pas croire à une pipeline lente."""
+    beat("watcher", settings=env)
+    started = (NOW - timedelta(minutes=30)).strftime("%Y-%m-%d %H:%M:%S")
+    beat("train:cnn4_inception", {"epoch": 50, "epochs": 60, "started_at": started}, env)
+    with get_conn(env.db_path) as conn:  # le modèle a été enregistré après le début de cet entraînement
+        training_run(conn)
+        conn.execute("INSERT INTO models(training_run_id, architecture, version, checkpoint_path, dataset_version, "
+                     "val_mean_f1, val_exact_match, metrics_json, train_seconds, created_at) "
+                     "VALUES (1,'cnn4_inception',5,'','x',0.9,0.5,'{}',420,?)",
+                     ((NOW - timedelta(minutes=5)).strftime("%Y-%m-%d %H:%M:%S"),))
+    h = pipeline_health(env, now=NOW)
+    assert h["trainings"] == [] and h["state"] == "ok"
 
 
 def test_real_performance_only_for_unseen_lots(env):
@@ -70,3 +86,21 @@ def test_real_performance_only_for_unseen_lots(env):
     assert [e["model_id"] for e in res["evaluated"]] == [1]  # le modèle 2 a appris sur lot2 : exclu
     rows = list_real_performance(env)
     assert rows[0]["real_f1"] == 1.0 and rows[0]["source"] == "predictions" and rows[0]["val_f1"] == 0.9
+    assert rows[0]["production"] is True  # il a prédit le lot : c'est le modèle qui servait
+
+
+def test_real_performance_covers_every_cnn(env):
+    """Chaque CNN est évalué via sa dernière version qui n'a pas vu le lot, pas seulement le champion."""
+    from app.services.real_performance import _latest_unseen_per_architecture
+
+    with get_conn(env.db_path) as conn:
+        training_run(conn)
+        for mid, arch, lots in ((1, "cnn1_vgg", {"lot0": 50}), (2, "cnn1_vgg", {"lot0": 50}),
+                                (3, "cnn1_vgg", {"lot0": 50, "lot2": 10}), (4, "cnn2_resnet", {"lot0": 50}),
+                                (5, "cnn3_mobile", None)):
+            conn.execute("INSERT INTO models(id, training_run_id, architecture, version, checkpoint_path, dataset_version, "
+                         "val_mean_f1, val_exact_match, metrics_json, train_lots, created_at) "
+                         "VALUES (?,1,?,?,'','x',0.9,0.5,'{}',?,?)",
+                         (mid, arch, mid, json.dumps(lots) if lots else None, utcnow()))
+        # vgg : v2 (v3 a appris sur lot2) ; resnet : v4 ; mobile : provenance inconnue, exclu.
+        assert _latest_unseen_per_architecture(conn, "lot2") == {2, 4}

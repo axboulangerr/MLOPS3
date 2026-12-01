@@ -39,10 +39,18 @@ def read_labels(labels_path: Path) -> tuple[dict[str, dict[str, int]], list[str]
             return labels, [f"colonnes manquantes dans {labels_path.name}: {missing}"]
         for i, row in enumerate(reader, start=2):
             fname = (row.get("filename") or "").strip()
+            raw = {a: str(row.get(a) or "").strip() for a in ATTRIBUTE_NAMES}
+            filled = [a for a, v in raw.items() if v != ""]
+            if not filled:
+                continue  # ligne du gabarit, pas encore annotée : ce n'est pas une erreur
+            if len(filled) < len(ATTRIBUTE_NAMES):
+                errors.append(f"ligne {i} ({fname}): partiellement remplie, manque "
+                              f"{sorted(set(ATTRIBUTE_NAMES) - set(filled))}")
+                continue
             try:
-                values = {a: int(str(row[a]).strip()) for a in ATTRIBUTE_NAMES}
-            except (TypeError, ValueError):
-                errors.append(f"ligne {i} ({fname}): valeur non entière ou vide")
+                values = {a: int(raw[a]) for a in ATTRIBUTE_NAMES}
+            except ValueError:
+                errors.append(f"ligne {i} ({fname}): valeur non entière")
                 continue
             bad = [a for a, v in values.items() if not 0 <= v < ATTRIBUTES[a]]
             if bad:
@@ -93,6 +101,13 @@ def ingest_lot(lot: str, settings: Settings | None = None) -> dict:
     if not lot_dir.is_dir():
         raise FileNotFoundError(f"Lot introuvable : {lot_dir}")
 
+    # Lot déposé à la main sans labels.csv : on crée le gabarit ici, avant de calculer l'empreinte,
+    # pour que celle qui est enregistrée corresponde au dossier final (sinon le watcher relancerait
+    # la pipeline au tour suivant, en croyant que les annotations ont changé).
+    from app.services.annotation import ensure_labels_template
+
+    template_created = ensure_labels_template(lot_dir, s)
+
     labels, label_errors = read_labels(lot_dir / s.labels_filename)
     for e in label_errors:
         log.warning("labels %s — %s", lot, e)
@@ -108,6 +123,10 @@ def ingest_lot(lot: str, settings: Settings | None = None) -> dict:
                ON CONFLICT(name) DO UPDATE SET status='ingesting', updated_at=excluded.updated_at""",
             (lot, str(lot_dir), state.n_images, int(state.has_labels), state.fingerprint, ts, ts),
         )
+        if template_created:
+            # Le watcher avait enregistré l'empreinte d'avant le gabarit : on la remet à jour, sinon
+            # il croirait au tour suivant que les annotations ont changé et relancerait la pipeline.
+            conn.execute("UPDATE lots SET fingerprint=? WHERE name=?", (state.fingerprint, lot))
         for img_path in list_images(lot_dir):
             try:
                 with Image.open(img_path) as im:

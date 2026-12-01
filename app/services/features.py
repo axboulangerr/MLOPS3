@@ -39,11 +39,13 @@ def from_blob(blob: bytes) -> np.ndarray:
 def extract_lot_features(lot: str, settings: Settings | None = None, batch_size: int = 32) -> dict:
     import torch
 
+    from app.core.device import resolve_device
     from app.models.cnn import FeatureExtractor
     from app.services.dataset import build_transform, load_image
 
     s = settings or get_settings()
     torch.set_num_threads(s.torch_threads)
+    dev = resolve_device()
     with get_conn(s.db_path) as conn:
         rows = [
             dict(r)
@@ -57,12 +59,12 @@ def extract_lot_features(lot: str, settings: Settings | None = None, batch_size:
         log.info("features %s : déjà calculées", lot)
         return {"lot": lot, "n_computed": 0}
 
-    extractor = FeatureExtractor()
+    extractor = FeatureExtractor().to(dev)
     tf = build_transform(train=False, settings=s)
     n = 0
     for start in range(0, len(rows), batch_size):
         batch = rows[start : start + batch_size]
-        x = torch.stack([tf(load_image(r["path"])) for r in batch])
+        x = torch.stack([tf(load_image(r["path"])) for r in batch]).to(dev)
         emb = extractor(x).cpu().numpy()
         ts = utcnow()
         with get_conn(s.db_path) as conn:

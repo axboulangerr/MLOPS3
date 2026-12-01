@@ -21,7 +21,34 @@ cp .env.example .env
 make up            # ou : docker compose up -d --build
 ```
 
-Le premier build prend quelques minutes : il installe PyTorch CPU et télécharge les poids ImageNet dans l'image.
+Le premier build prend une dizaine de minutes : il installe PyTorch CUDA 12.8 (~7 Go) et télécharge les
+poids ImageNet dans l'image.
+
+### Entraînement sur GPU
+
+Les entraînements tournent sur le GPU NVIDIA de la machine hôte. Seul `airflow-scheduler` reçoit le GPU
+(`deploy.resources.reservations.devices` dans `docker-compose.yml`) : avec le `LocalExecutor`, c'est lui
+qui exécute les tâches, donc les entraînements. Le conteneur API reste sur PyTorch CPU.
+
+Prérequis : pilote NVIDIA récent et Docker Desktop avec le backend WSL 2 (le passage du GPU y est natif).
+CUDA 12.8 est le minimum pour les cartes Blackwell (RTX 50xx, `sm_120`).
+
+| Réglage (`.env`) | Effet |
+|---|---|
+| `TORCH_DEVICE=auto` | GPU CUDA s'il est utilisable, sinon CPU (défaut) |
+| `TORCH_DEVICE=cuda` | GPU imposé : la tâche échoue avec un message clair si CUDA manque |
+| `TORCH_DEVICE=cpu` | Force le CPU |
+
+Le choix est centralisé dans `app/core/device.py` et s'applique à l'entraînement, à l'évaluation, à
+l'extraction des caractéristiques et à l'inférence par lot. Chaque run MLflow porte le matériel utilisé
+(tags `device` / `gpu`, paramètres `hw_*`). Les checkpoints sont toujours enregistrés sur CPU, pour que
+le conteneur API (sans CUDA) puisse les relire.
+
+Vérifier que le GPU est bien vu par la pipeline :
+
+```bash
+make gpu          # docker compose exec airflow-scheduler python -c "...device.describe()"
+```
 
 | Service | URL | Identifiants |
 |---|---|---|
@@ -33,6 +60,29 @@ Le premier build prend quelques minutes : il installe PyTorch CPU et télécharg
 
 Au démarrage, le DAG `lot_watcher` trouve `lot0`, `lot1` et `lot2` et lance une exécution de
 `fish_mlops_pipeline` par lot. Les exécutions passent une par une (`max_active_runs=1`).
+
+### Accès à distance (Cloudflare Quick Tunnels)
+
+```bash
+make tunnels        # démarre les tunnels et affiche les 5 URL
+make tunnels-urls   # réaffiche les URL en cours
+make tunnels-stop   # coupe tout
+```
+
+`scripts/tunnels.sh` ouvre un tunnel par interface, récupère les URL attribuées par Cloudflare et
+renseigne `AIRFLOW_BASE_URL` / `GRAFANA_ROOT_URL` dans `.env` avant de redémarrer Airflow et Grafana
+(sans leur URL publique, la connexion et les redirections pointeraient vers `localhost`).
+
+> **Ces URL sont publiques et sans protection ajoutée.** Airflow et Grafana ne sont défendus que par
+> leurs mots de passe (`admin`/`admin` par défaut), et Airflow exécute du code arbitraire par
+> conception : une personne qui trouve l'URL et s'y connecte exécute ce qu'elle veut sur la machine.
+> MLflow et l'API n'ont aucune authentification. La seule protection réelle tient au fait que les
+> noms d'hôtes sont aléatoires : ne pas les diffuser, et couper les tunnels après usage.
+> Pour un accès durable, préférer Tailscale (privé) ou Cloudflare Tunnel + Access (authentifié).
+
+Les URL changent à chaque `make tunnels` : c'est le principe des Quick Tunnels, qui ne demandent ni
+compte Cloudflare ni nom de domaine. Prérequis : `winget install Cloudflare.cloudflared`.
+La machine doit rester allumée, avec Docker et les tunnels en marche.
 
 ## Architecture (cf. schéma)
 
@@ -130,8 +180,10 @@ Chaque dossier a son propre README, qui explique son rôle et son fonctionnement
 
 1. Copier le dossier : `cp -r ~/nouveau_lot app/data/lot3`.
 2. Moins d'une minute plus tard, `lot_watcher` déclenche `fish_mlops_pipeline` (visible dans Airflow).
-3. Si le lot n'a pas de `labels.csv` : prédictions du champion, rapport de drift et demande d'annotation
-   (`app/data/lot3/annotations_request.csv`, à compléter puis renommer en `labels.csv`).
+3. Si le lot n'a pas de `labels.csv`, il en reçoit un vide (une ligne par image) à l'ajout ; la pipeline
+   produit les prédictions du champion, le rapport de drift et la demande d'annotation
+   (`app/data/lot3/annotations_request.csv`). On annote depuis la page **Lots**, bouton **« Annoter »** :
+   image par image, ou en collant un tableau (CSV du bouton « Prédire », ou colonnes d'un tableur).
 4. Quand le `labels.csv` est déposé, la pipeline repart et demande un réentraînement, qui tourne à part
    (DAG `train_models`) : nouveau champion s'il est meilleur, puis reprédiction du lot. Les lots déposés
    entre-temps sont traités sans attendre la fin de l'entraînement.

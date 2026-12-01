@@ -68,14 +68,18 @@ def predict_proba(model, rows: list[dict], settings: Settings | None = None, bat
 
     from app.services.dataset import FishDataset, build_transform
 
+    from app.core.device import resolve_device
+
     s = settings or get_settings()
+    dev = resolve_device()
     pre = getattr(model, "preprocess", "rgb")
     ds = FishDataset(rows, build_transform(False, s, preprocess=pre), with_labels=False, preprocess=pre, settings=s)
     out: dict[str, list] = {a: [] for a in ATTRIBUTE_NAMES}
-    model.eval()
+    model.to(dev).eval()
     with torch.no_grad():
-        for x, _ in DataLoader(ds, batch_size=batch_size, shuffle=False):
-            logits = model(x)
+        for x, _ in DataLoader(ds, batch_size=batch_size, shuffle=False,
+                               pin_memory=dev.type == "cuda"):
+            logits = model(x.to(dev, non_blocking=True))
             for a in ATTRIBUTE_NAMES:
                 out[a].append(torch.softmax(logits[a], dim=1).cpu().numpy())
     return {a: np.concatenate(v) if v else np.zeros((0, 0)) for a, v in out.items()}
@@ -108,6 +112,8 @@ def _seed_everything(seed: int) -> None:
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
 
 
 def _mlflow():
@@ -146,18 +152,20 @@ def fit_model(arch: str, train_rows: list[dict], hp: dict, settings: Settings | 
     from torch import nn
     from torch.utils.data import DataLoader
 
+    from app.core.device import move, resolve_device
     from app.models.cnn import build_model
     from app.services.dataset import FishDataset, build_transform
 
     s = settings or get_settings()
     torch.set_num_threads(s.torch_threads)
     _seed_everything(s.seed)
+    dev = resolve_device()
     pre = hp.get("preprocess", "rgb")
-    model = build_model(arch, in_channels=1 if pre != "rgb" else 3, preprocess=pre)
+    model = build_model(arch, in_channels=1 if pre != "rgb" else 3, preprocess=pre).to(dev)
     tf = build_transform(True, s, strong=hp.get("augment") == "strong", preprocess=pre,
                          augment=hp.get("augment") != "none")
     loader = DataLoader(FishDataset(train_rows, tf, preprocess=pre, settings=s), batch_size=hp["batch_size"],
-                        shuffle=True)
+                        shuffle=True, pin_memory=dev.type == "cuda")
     if hasattr(model, "backbone") and hasattr(model, "heads"):
         params = [
             {"params": model.backbone.parameters(), "lr": hp["lr"] * hp["backbone_mult"]},
@@ -173,6 +181,7 @@ def fit_model(arch: str, train_rows: list[dict], hp: dict, settings: Settings | 
         model.train()
         total, n = 0.0, 0
         for x, y in loader:
+            x, y = move(x, dev), move(y, dev)
             opt.zero_grad()
             out = model(x)
             loss = sum(loss_fn(out[a], y[a]) for a in ATTRIBUTE_NAMES)
@@ -218,7 +227,10 @@ def lots_breakdown(rows: list[dict]) -> dict[str, int]:
 def train_architecture(arch: str, training_run_id: int, version: str, settings: Settings | None = None) -> dict:
     import torch
 
+    from app.core.device import describe
+
     s = settings or get_settings()
+    hardware = describe()
     train_rows, val_rows = labeled_rows("train", s), labeled_rows("val", s)
     hp = hparams_for(arch, s)
     model_version = next_model_version(arch, s)
@@ -231,10 +243,12 @@ def train_architecture(arch: str, training_run_id: int, version: str, settings: 
     try:
         if mlflow:
             mlflow.set_tags({"architecture": arch, "model_version": model_version, "config": config,
-                             "dataset_version": version, "training_run_id": training_run_id})
+                             "dataset_version": version, "training_run_id": training_run_id,
+                             "device": hardware["device"], "gpu": hardware.get("gpu_name", "-")})
             mlflow.log_params({
                 "architecture": arch, **hp, "image_size": f"{s.image_height}x{s.image_width}",
                 "n_train": len(train_rows), "n_val": len(val_rows), "pretrained": os.getenv("PRETRAINED", "1"),
+                **{f"hw_{k}": v for k, v in hardware.items()},
             })
         from app.services.health import beat
 
@@ -252,6 +266,8 @@ def train_architecture(arch: str, training_run_id: int, version: str, settings: 
         metrics = evaluate(model, val_rows, s)
         train_seconds = time.time() - t0
 
+        # Checkpoint enregistré sur CPU : le conteneur API (PyTorch CPU) doit pouvoir le relire.
+        model = model.to("cpu")
         ckpt_dir = s.models_dir / version
         ckpt_dir.mkdir(parents=True, exist_ok=True)
         ckpt_path = ckpt_dir / f"{arch}_v{model_version}.pt"

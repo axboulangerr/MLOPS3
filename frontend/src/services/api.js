@@ -38,6 +38,13 @@ export const api = {
     return request('/lots/upload', { method: 'POST', body })
   },
   lotImages: (lot) => request(`/lots/${encodeURIComponent(lot)}/images`),
+  // Écrit les annotations dans app/data/<lot>/labels.csv (fusion : les images absentes du
+  // paquet gardent leur ligne, vide ou déjà remplie).
+  saveLabels: (lot, labels) => request(`/annotations/${encodeURIComponent(lot)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ labels }),
+  }),
   images: (params = {}) => {
     const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null)).toString()
     return request(`/images${q ? `?${q}` : ''}`)

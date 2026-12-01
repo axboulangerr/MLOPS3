@@ -3,6 +3,7 @@ import { api } from '../services/api.js'
 import { ATTRIBUTE_LABELS, ATTRIBUTE_SHORT, chanceF1, cnnName, heat, params, pct } from '../utils/format.js'
 import { TipBody, useTooltip } from './Tooltip.jsx'
 import { Status, useLoad } from './useLoad.jsx'
+import { useNarrow } from '../utils/useNarrow.js'
 
 // Page Performances : les CNN côte à côte (dernière version de chacun, et toutes les versions
 // pour la progression). Couleur fixe par CNN, dans l'ordre des candidats ; la couleur n'est jamais
@@ -15,6 +16,7 @@ const GRID = '#e3edf5'
 const AXIS = '#5d7488'
 
 export default function CompareView() {
+  const narrow = useNarrow()
   const models = useLoad(api.models)
   const archs = useLoad(api.architectures)
   const real = useLoad(api.realPerformance)
@@ -47,9 +49,10 @@ export default function CompareView() {
               <h2>F1 macro de la dernière version</h2>
               <RankBars series={data.series} bind={bind}
                 ci={Object.fromEntries((ci.data || []).map((c) => [c.architecture, c]))} />
-              <p className="small chart-note">Trait noir : intervalle de confiance à 95 % (rééchantillonnage des
-                images de validation). Le champion ne change que si un candidat le bat dans au moins 95 % des
-                rééchantillonnages.</p>
+              <p className="small chart-note">{narrow
+                ? 'Trait noir : intervalle de confiance à 95 %.'
+                : `Trait noir : intervalle de confiance à 95 % (rééchantillonnage des images de validation).
+                   Le champion ne change que si un candidat le bat dans au moins 95 % des rééchantillonnages.`}</p>
             </section>
             <section className="card chart-card">
               <h2>Score et temps d’entraînement</h2>
@@ -96,14 +99,17 @@ const tipFor = (s, v) => (
 
 // Barres horizontales triées : une barre par CNN, valeur au bout, échelle 0–100 %.
 function RankBars({ series, bind, ci = {} }) {
+  const narrow = useNarrow()
   const rows = series.slice().sort((a, b) => b.latest.val_mean_f1 - a.latest.val_mean_f1)
-  const W = 520, L = 132, R = 56, ROW = 40, BAR = 20, top = 8
+  // Sur téléphone : viewBox plus étroit, donc moins de réduction à l'affichage et texte lisible.
+  const W = narrow ? 330 : 520, L = narrow ? 100 : 132, R = narrow ? 44 : 56
+  const ROW = narrow ? 34 : 40, BAR = narrow ? 18 : 20, top = 8
   const H = top + rows.length * ROW + 24
   const x = (v) => L + v * (W - L - R)
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img"
       aria-label={`F1 macro : ${rows.map((s) => `${s.name} ${pct(s.latest.val_mean_f1)}`).join(', ')}`}>
-      {[0, 0.25, 0.5, 0.75, 1].map((t) => (
+      {(narrow ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1]).map((t) => (
         <g key={t}>
           <line x1={x(t)} x2={x(t)} y1={top} y2={H - 22} stroke={GRID} />
           <text x={x(t)} y={H - 6} className="axis-text" textAnchor="middle">{t * 100} %</text>
@@ -141,14 +147,17 @@ function RankBars({ series, bind, ci = {} }) {
 
 // Nuage : temps d'entraînement (x) contre F1 macro (y), un point nommé par CNN.
 function CostScatter({ series, bind }) {
+  const narrow = useNarrow()
   const pts = series.filter((s) => s.latest.train_seconds)
-  const W = 520, H = 260, L = 48, R = 24, T = 14, B = 36
+  const W = narrow ? 340 : 520, H = narrow ? 230 : 260
+  const L = narrow ? 40 : 48, R = narrow ? 14 : 24, T = 14, B = narrow ? 32 : 36
   const maxX = Math.max(1, ...pts.map((s) => s.latest.train_seconds / 60))
   const xMax = Math.ceil(maxX / 5) * 5 || 5
   const yMin = Math.min(0.5, Math.floor(Math.min(...pts.map((s) => s.latest.val_mean_f1)) * 10) / 10)
   const x = (m) => L + (m / xMax) * (W - L - R)
   const y = (v) => T + (1 - (v - yMin) / (1 - yMin)) * (H - T - B)
-  const xt = Array.from({ length: 5 }, (_, i) => Math.round((xMax / 4) * i))
+  const nx = narrow ? 3 : 5   // moins de graduations sur téléphone : les étiquettes se chevauchaient
+  const xt = Array.from({ length: nx }, (_, i) => Math.round((xMax / (nx - 1)) * i))
   const yt = [yMin, (yMin + 1) / 2, 1]
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img"
@@ -205,24 +214,30 @@ function placeLabels(points, W, H) {
 // segment est en pointillés (point théorique, non mesuré).
 const CHANCE = ATTRS.reduce((sum, a) => sum + chanceF1(a), 0) / ATTRS.length
 function ProgressLines({ series, bind }) {
+  const narrow = useNarrow()
   const all = series.flatMap((s) => s.versions.filter((v) => v.n_train != null))
   if (!all.length) return <p className="notice">Pas encore de versions comparables.</p>
-  const W = 1000, H = 300, L = 52, R = 150, T = 14, B = 40
+  const W = narrow ? 390 : 1000, H = narrow ? 260 : 300
+  const L = narrow ? 36 : 52, R = narrow ? 96 : 150, T = 14, B = narrow ? 36 : 40
   const xs = all.map((v) => v.n_train)
   const x0 = 0, x1 = Math.ceil(Math.max(...xs) / 50) * 50 || 50
   const yMin = Math.floor(Math.min(CHANCE, ...all.map((v) => v.val_mean_f1)) * 10) / 10
   const x = (n) => L + ((n - x0) / Math.max(1, x1 - x0)) * (W - L - R)
   const y = (v) => T + (1 - (v - yMin) / (1 - yMin)) * (H - T - B)
   const xt = []
-  for (let t = x0; t <= x1; t += Math.max(50, Math.round((x1 - x0) / 5 / 50) * 50)) xt.push(t)
-  const yt = Array.from({ length: Math.round((1 - yMin) / 0.1) + 1 }, (_, i) => +(yMin + i * 0.1).toFixed(2))
+  const xstep = Math.max(narrow ? 100 : 50, Math.round((x1 - x0) / (narrow ? 3 : 5) / 50) * 50)
+  for (let t = x0; t <= x1; t += xstep) xt.push(t)
+  // Une graduation sur deux en hauteur sur téléphone : sinon les pourcentages se touchent.
+  const ystep = narrow ? 0.2 : 0.1
+  const yt = Array.from({ length: Math.floor((1 - yMin) / ystep) + 1 }, (_, i) => +(yMin + i * ystep).toFixed(2))
 
   // Étiquettes de fin : dans la marge droite, écartées d'au moins 16 px, reliées au dernier point.
   const ends = series.map((s) => {
     const last = s.versions[s.versions.length - 1]
     return { s, last, py: y(last.val_mean_f1), px: x(last.n_train ?? x0) }
   }).sort((a, b) => a.py - b.py)
-  ends.forEach((e, i) => { e.ly = i ? Math.max(e.py, ends[i - 1].ly + 16) : e.py })
+  const gapMin = narrow ? 19 : 16
+  ends.forEach((e, i) => { e.ly = i ? Math.max(e.py, ends[i - 1].ly + gapMin) : e.py })
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img"
@@ -276,11 +291,15 @@ function ProgressLines({ series, bind }) {
 // (rond plein), le segment montre l'écart. Replié, chaque lot n'affiche que le modèle qui était utilisé (★) ;
 // déplié, tous les CNN évalués (dernière version de chacun qui n'avait pas vu le lot), triés par F1 réel,
 // le modèle utilisé restant mis en avant. Sans modèle utilisé connu, le plus récent des modèles évalués.
-const RP = { W: 1000, L: 250, R: 70, ROW: 30 }
+// VLAB : largeur réservée à l'étiquette de valeur, pour savoir si elle tient à droite des points.
+const RP_WIDE = { W: 1000, L: 250, R: 70, ROW: 30, VLAB: 110 }
+const RP_NARROW = { W: 400, L: 112, R: 34, ROW: 26, VLAB: 42 }
 // Étiquette de valeur à droite des points, ou à leur gauche s'ils sont trop près du bord.
-const valuePos = (left, right) => (right + 110 > RP.W ? { x: left - 12, textAnchor: 'end' } : { x: right + 12 })
+const valuePos = (RP, left, right) => (right + RP.VLAB > RP.W ? { x: left - 12, textAnchor: 'end' } : { x: right + 12 })
 
 function RealPerformance({ rows, series, bind }) {
+  const narrow = useNarrow()
+  const RP = narrow ? RP_NARROW : RP_WIDE
   const [open, setOpen] = useState(() => new Set())
   if (!rows.length) {
     return <p className="notice">Aucun lot annoté après coup pour l’instant : la mesure apparaît dès qu’un lot prédit reçoit son labels.csv.</p>
@@ -295,7 +314,8 @@ function RealPerformance({ rows, series, bind }) {
   }).sort((a, b) => b.lot.localeCompare(a.lot, 'fr', { numeric: true })) // lot le plus récent en premier
   const lo = Math.min(0.4, Math.floor(Math.min(...rows.flatMap((r) => [r.real_f1, r.val_f1])) * 10) / 10)
   const x = (v) => RP.L + ((v - lo) / (1 - lo)) * (RP.W - RP.L - RP.R)
-  const ticks = Array.from({ length: Math.round((1 - lo) / 0.1) + 1 }, (_, i) => +(lo + i * 0.1).toFixed(2))
+  const step = narrow ? 0.2 : 0.1   // moins de graduations sur téléphone
+  const ticks = Array.from({ length: Math.floor((1 - lo) / step) + 1 }, (_, i) => +(lo + i * step).toFixed(2))
   const allOpen = groups.every((g) => open.has(g.lot))
   const toggle = (lot) => setOpen((prev) => {
     const next = new Set(prev)
@@ -318,8 +338,8 @@ function RealPerformance({ rows, series, bind }) {
       <div className="realperf-bar">
         <ul className="chart-legend small" aria-hidden="true">
           <li><span className="dot-key hollow" />validation</li>
-          <li><span className="dot-key" />réel (lot jamais vu, comparé à ses annotations)</li>
-          <li>★ modèle utilisé sur ce lot</li>
+          <li><span className="dot-key" />réel{narrow ? ' (lot jamais vu)' : ' (lot jamais vu, comparé à ses annotations)'}</li>
+          <li>★ modèle utilisé{!narrow && ' sur ce lot'}</li>
         </ul>
         <button type="button" className="ghost small-btn" onClick={() => setOpen(allOpen ? new Set() : new Set(groups.map((g) => g.lot)))}>
           {allOpen ? 'Tout replier' : 'Tout déplier'}
@@ -336,8 +356,11 @@ function RealPerformance({ rows, series, bind }) {
               disabled={!others}>
               <span className="realperf-caret" aria-hidden="true">{others ? (isOpen ? '▾' : '▸') : ''}</span>
               <strong>{g.lot}</strong>
-              <span className="chart-sub"> · {g.n} images annotées jamais vues</span>
-              {others > 0 && <span className="realperf-more">{isOpen ? 'masquer les autres CNN' : `+ ${others} autre${others > 1 ? 's' : ''} CNN`}</span>}
+              <span className="chart-sub"> · {g.n} images{!narrow && ' annotées jamais vues'}</span>
+              {others > 0 && <span className="realperf-more">
+                {narrow ? (isOpen ? 'replier' : `+${others} CNN`)
+                  : (isOpen ? 'masquer les autres CNN' : `+ ${others} autre${others > 1 ? 's' : ''} CNN`)}
+              </span>}
             </button>
             <svg viewBox={`0 0 ${RP.W} ${H}`} className="chart" role="img"
               aria-label={`${g.lot} : ${shown.map((r) => `${r === g.featured && g.known ? 'modèle utilisé ' : ''}${cnnName(r.architecture)} v${r.version} réel ${pct(r.real_f1)} contre validation ${pct(r.val_f1)}`).join(', ')}`}>
@@ -360,14 +383,16 @@ function RealPerformance({ rows, series, bind }) {
                       fill={hero && isOpen ? 'var(--accent-soft)' : 'transparent'} />
                     <text x={RP.L - 14} y={cy} className="chart-label" textAnchor="end" dominantBaseline="middle"
                       fontWeight={hero ? 600 : 400}>
-                      {r.production ? '★ ' : ''}{cnnName(r.architecture)} <tspan className="chart-sub">v{r.version}</tspan>
+                      {r.production ? '★ ' : ''}{cnnName(r.architecture)}
+                      {!narrow && <tspan className="chart-sub"> v{r.version}</tspan>}
                     </text>
                     <line x1={x(r.val_f1)} x2={x(r.real_f1)} y1={cy} y2={cy} stroke={c} strokeWidth={hero ? 3 : 2} strokeOpacity="0.5" />
                     <circle cx={x(r.val_f1)} cy={cy} r={hero ? 6 : 5} fill="#fff" stroke={c} strokeWidth="2" />
                     <circle cx={x(r.real_f1)} cy={cy} r={hero ? 7 : 5.5} fill={c} stroke="#fff" strokeWidth="2" />
-                    <text {...valuePos(x(Math.min(r.val_f1, r.real_f1)), x(Math.max(r.val_f1, r.real_f1)))} y={cy}
+                    <text {...valuePos(RP, x(Math.min(r.val_f1, r.real_f1)), x(Math.max(r.val_f1, r.real_f1)))} y={cy}
                       className="chart-value" dominantBaseline="middle" fontWeight={hero ? 600 : 400}>
-                      {pct(r.real_f1, 0)} <tspan className="chart-sub">/ {pct(r.val_f1, 0)}</tspan>
+                      {pct(r.real_f1, 0)}
+                      {!narrow && <tspan className="chart-sub"> / {pct(r.val_f1, 0)}</tspan>}
                     </text>
                   </g>
                 )
@@ -380,14 +405,16 @@ function RealPerformance({ rows, series, bind }) {
         {ticks.map((t) => <text key={t} x={x(t)} y={15} className="axis-text" textAnchor="middle">{Math.round(t * 100)} %</text>)}
       </svg>
       <p className="small real-summary">
-        Modèles utilisés : écart moyen réel − validation <strong>{(100 * gapUsed).toFixed(1)} points</strong>
+        {narrow ? 'Écart moyen réel − validation : ' : 'Modèles utilisés : écart moyen réel − validation '}
+        <strong>{(100 * gapUsed).toFixed(1)} {narrow ? 'pts' : 'points'}</strong>
         {gapUsed < -0.05 ? ' : la validation surestime nettement la performance.' : gapUsed < 0 ? ' : la validation reste un bon indicateur.' : '.'}
       </p>
       <p className="small real-summary">
         Tous les CNN, F1 réel moyen :{' '}
         {byArch.map((a, i) => (
           <span key={a.arch}>{i > 0 && ' · '}<span className="series-dot" style={{ background: color[a.arch] }} aria-hidden="true" /><strong>{cnnName(a.arch)}</strong>{' '}
-            {pct(a.mean, 0)} <span className="chart-sub">({a.n} lot{a.n > 1 ? 's' : ''}, écart {(100 * a.gap).toFixed(1)} pts)</span></span>
+            {pct(a.mean, 0)}
+            {!narrow && <span className="chart-sub"> ({a.n} lot{a.n > 1 ? 's' : ''}, écart {(100 * a.gap).toFixed(1)} pts)</span>}</span>
         ))}
       </p>
     </div>

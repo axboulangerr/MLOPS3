@@ -71,9 +71,11 @@ def predict_image(image, settings: Settings | None = None) -> dict:
     """Prédiction pour une image PIL (utilisé par l'API)."""
     import torch
 
+    from app.core.device import resolve_device
     from app.services.dataset import build_transform
 
     s = settings or get_settings()
+    dev = resolve_device()
     model, champion = load_champion_model(s)
     if model is None:
         raise RuntimeError("Aucun modèle champion disponible")
@@ -86,10 +88,11 @@ def predict_image(image, settings: Settings | None = None) -> dict:
         from app.services.preprocessing import preprocess_pil
 
         inp = preprocess_pil(image, (s.image_height, s.image_width), keep_scale=pre == "fish_crop_inv")
-    x = build_transform(False, s, preprocess=pre)(inp).unsqueeze(0)
+    x = build_transform(False, s, preprocess=pre)(inp).unsqueeze(0).to(dev)
+    model.to(dev)
     with torch.no_grad():
         logits = model(x)
-    probas = {a: torch.softmax(logits[a], dim=1).numpy() for a in ATTRIBUTE_NAMES}
+    probas = {a: torch.softmax(logits[a], dim=1).cpu().numpy() for a in ATTRIBUTE_NAMES}
     return {"model_id": champion["id"], "architecture": champion["architecture"],
             "predictions": format_predictions(probas, 0)}
 

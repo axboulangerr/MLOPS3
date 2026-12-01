@@ -4,7 +4,8 @@
 
 | Fichier | Page |
 |---|---|
-| `LotsView.jsx` | Lots : budget d'annotation (`Budget`), tableau des lots, bouton Prédire (`PredictButton`) |
+| `LotsView.jsx` | Lots : budget d'annotation (`Budget`), tableau des lots, boutons Prédire (`PredictButton`) et Annoter |
+| `LabelsEditor.jsx` | Édition du `labels.csv` d'un lot : une ligne par image, 7 listes déroulantes, ou collage d'un tableau (`parsePaste`) |
 | `LotSimilarity.jsx` | Matrice de similarité entre lots, affichée sous le tableau des lots. Le survol d'une case met en avant sa ligne et sa colonne |
 | `ImagesView.jsx` | Galerie d'images et fiche détaillée d'une image (annotations, prédiction, nouveauté) |
 | `AttentionMaps.jsx` | Dans la fiche image : cartes d'attention des 5 CNN côte à côte pour l'attribut choisi, avec la prédiction de chacun (juste / faux) |

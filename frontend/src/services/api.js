@@ -52,6 +52,8 @@ export const api = {
   imageDetail: (id) => request(`/images/${id}`),
   attention: (id, arch, attribute) => request(`/images/${id}/attention?arch=${encodeURIComponent(arch)}&attribute=${attribute}`),
   imageUrl: (id) => `${BASE}/images/${id}/file`,
+  // Image après prétraitement (ce qui entre dans les CNN) ; inverted : fond noir, comme le tenseur.
+  preprocessedUrl: (id, inverted = false) => `${BASE}/images/${id}/preprocessed${inverted ? '?inverted=true' : ''}`,
   models: () => request('/models'),
   architectures: () => request('/models/architectures'),
   // Entraînement à la demande : archs = null pour tous les CNN, ou ['cnn5_oeil_dents'].

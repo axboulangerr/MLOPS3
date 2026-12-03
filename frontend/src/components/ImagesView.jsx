@@ -79,6 +79,46 @@ function Select({ label, value, onChange, options }) {
   )
 }
 
+const RECIPE_LABELS = {
+  fish_frame_inv: 'cadre retiré, grain blanchi, centrée',
+  fish_crop_inv: 'poisson détouré, centré sans redimensionnement',
+  fish_gray_crop_v1: 'poisson détouré et recadré',
+}
+
+// Image d'origine et image normalisée côte à côte : ce que reçoivent réellement les CNN.
+function ImagePair({ image }) {
+  const [inverted, setInverted] = useState(false)
+  const pre = image.preprocess || {}
+  return (
+    <section className="img-pair-block">
+      <div className="img-pair">
+        <figure>
+          <img className="detail-img" src={api.imageUrl(image.id)} alt={`${image.filename}, image d’origine`} />
+          <figcaption className="small">Origine · {image.width}×{image.height}</figcaption>
+        </figure>
+        <figure>
+          <img className={`detail-img${inverted ? ' on-dark' : ''}`} src={api.preprocessedUrl(image.id, inverted)}
+            alt={`${image.filename}, image normalisée`} />
+          <figcaption className="small">
+            Normalisée{pre.height ? ` · ${pre.height}×${pre.width}` : ''}
+            {inverted ? ' · inversée' : ''}
+          </figcaption>
+        </figure>
+      </div>
+      <label className="img-pair-toggle small">
+        <input type="checkbox" checked={inverted} onChange={(e) => setInverted(e.target.checked)} />
+        Telle que le CNN la reçoit (pixels inversés)
+      </label>
+      {pre.recipe && (
+        <p className="small">
+          Prétraitement <span className="mono">{pre.recipe}</span>
+          {RECIPE_LABELS[pre.recipe] ? ` — ${RECIPE_LABELS[pre.recipe]}` : ''}
+        </p>
+      )}
+    </section>
+  )
+}
+
 function ImageDetail({ id, onClose }) {
   const { data, error, loading } = useLoad(() => api.imageDetail(id), [id])
   useEffect(() => {
@@ -96,7 +136,7 @@ function ImageDetail({ id, onClose }) {
       <Status loading={loading} error={error}>
         {data && (
           <>
-            <img className="detail-img" src={api.imageUrl(data.id)} alt={data.filename} />
+            <ImagePair image={data} />
             <dl className="facts">
               <dt>Split</dt><dd>{data.split === 'val' ? 'validation' : 'entraînement'}</dd>
               <dt>Taille</dt><dd>{data.width}×{data.height} · {data.stored_bytes ? `${(data.stored_bytes / 1024).toFixed(1)} Ko en base` : 'fichier non stocké'}</dd>

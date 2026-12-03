@@ -87,7 +87,7 @@ def predict_image(image, settings: Settings | None = None) -> dict:
     else:
         from app.services.preprocessing import preprocess_pil
 
-        inp = preprocess_pil(image, (s.image_height, s.image_width), keep_scale=pre == "fish_crop_inv")
+        inp = preprocess_pil(image, pre, (s.image_height, s.image_width))
     x = build_transform(False, s, preprocess=pre)(inp).unsqueeze(0).to(dev)
     model.to(dev)
     with torch.no_grad():

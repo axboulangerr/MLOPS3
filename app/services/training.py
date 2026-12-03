@@ -201,8 +201,8 @@ def fit_model(arch: str, train_rows: list[dict], hp: dict, settings: Settings | 
 def describe_config(hp: dict) -> str:
     """Libellé lisible de la configuration d'entraînement (affiché à côté du numéro de version)."""
     pre = hp.get("preprocess", "rgb")
-    parts = ["couleur" if pre == "rgb" else "niveaux de gris" if pre == "gray"
-             else "recadré inversé" if pre == "fish_crop_inv" else "noir et blanc recadré"]
+    parts = [{"rgb": "couleur", "gray": "niveaux de gris", "fish_crop_inv": "recadré inversé",
+              "fish_frame_inv": "sans cadre, inversé"}.get(pre, "noir et blanc recadré")]
     parts.append(f"{hp['epochs']} époques")
     if hp.get("augment") == "strong":
         parts.append("augmentation forte")

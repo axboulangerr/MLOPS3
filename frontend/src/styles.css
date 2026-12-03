@@ -163,6 +163,16 @@ select, input[type='file'] { font: inherit; padding: 6px 8px; border: 1px solid 
 .detail-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .detail-head h2 { margin: 0; font-size: 14px; }
 .detail-img { width: 100%; border: 1px solid var(--line); border-radius: 4px; background: #fffdf5; }
+/* Origine / normalisée côte à côte */
+.img-pair-block { display: flex; flex-direction: column; gap: 6px; }
+.img-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.img-pair figure { margin: 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.img-pair .detail-img { aspect-ratio: 256 / 160; object-fit: contain; }
+.img-pair .detail-img.on-dark { background: #111; }
+.img-pair figcaption { line-height: 1.3; }
+.img-pair-toggle { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.img-pair-toggle input { margin: 0; }
+@media (max-width: 480px) { .img-pair { grid-template-columns: 1fr; } }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 13px; }
 .facts dt { color: var(--ink-soft); }
 .facts dd { margin: 0; }

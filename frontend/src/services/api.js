@@ -38,6 +38,13 @@ export const api = {
     return request('/lots/upload', { method: 'POST', body })
   },
   lotImages: (lot) => request(`/lots/${encodeURIComponent(lot)}/images`),
+  // Écrit les annotations dans app/data/<lot>/labels.csv (fusion : les images absentes du
+  // paquet gardent leur ligne, vide ou déjà remplie).
+  saveLabels: (lot, labels) => request(`/annotations/${encodeURIComponent(lot)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ labels }),
+  }),
   images: (params = {}) => {
     const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null)).toString()
     return request(`/images${q ? `?${q}` : ''}`)
@@ -45,6 +52,8 @@ export const api = {
   imageDetail: (id) => request(`/images/${id}`),
   attention: (id, arch, attribute) => request(`/images/${id}/attention?arch=${encodeURIComponent(arch)}&attribute=${attribute}`),
   imageUrl: (id) => `${BASE}/images/${id}/file`,
+  // Image après prétraitement (ce qui entre dans les CNN) ; inverted : fond noir, comme le tenseur.
+  preprocessedUrl: (id, inverted = false) => `${BASE}/images/${id}/preprocessed${inverted ? '?inverted=true' : ''}`,
   models: () => request('/models'),
   architectures: () => request('/models/architectures'),
   // Entraînement à la demande : archs = null pour tous les CNN, ou ['cnn5_oeil_dents'].

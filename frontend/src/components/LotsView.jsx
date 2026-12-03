@@ -3,6 +3,7 @@ import { api } from '../services/api.js'
 import { isAlertStatus, isLiveStatus, pct, statusLabel } from '../utils/format.js'
 import { Status, useLoad } from './useLoad.jsx'
 import LotSimilarity from './LotSimilarity.jsx'
+import LabelsEditor from './LabelsEditor.jsx'
 import { pushNotification } from './ModelNotifications.jsx'
 
 const DECISION = {
@@ -16,6 +17,7 @@ const DECISION = {
 export default function LotsView({ go }) {
   const { data, error, loading, reload } = useLoad(api.lots)
   const plan = useLoad(api.annotationPlan, [data])
+  const [editing, setEditing] = useState(null)   // lot dont on édite labels.csv
   // Les lots déposés dans app/data apparaissent sans recharger la page.
   useEffect(() => {
     const t = setInterval(reload, 15000)
@@ -64,6 +66,8 @@ export default function LotsView({ go }) {
                     <td className={`n ${l.dataset_drift ? 'fail' : ''}`}>{pct(l.drift_share, 0)}</td>
                     <td className="actions">
                       <PredictButton lot={l.name} />
+                      <button className="secondary" onClick={() => setEditing(l.name)}
+                        title={`Éditer app/data/${l.name}/labels.csv`}>Annoter</button>
                       <button className="ghost" onClick={() => go('images', l.name)}>Images</button>
                     </td>
                   </tr>
@@ -74,6 +78,7 @@ export default function LotsView({ go }) {
         </div>
       </Status>
       <LotSimilarity refreshKey={data} />
+      {editing && <LabelsEditor lot={editing} onClose={() => setEditing(null)} onSaved={reload} />}
     </>
   )
 }

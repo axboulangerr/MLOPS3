@@ -1,4 +1,4 @@
-.PHONY: up down logs test dashboard trigger venv
+.PHONY: up down logs test dashboard trigger venv venv-cpu gpu tunnels tunnels-stop tunnels-urls
 
 up:            ## Construit et lance toute la stack
 	@test -f .env || cp .env.example .env
@@ -10,9 +10,27 @@ down:
 logs:
 	docker compose logs -f airflow-scheduler
 
-venv:          ## Environnement local de dev/test (Python 3.11 + torch CPU)
+venv:          ## Environnement local de dev/test (Python 3.11 + torch CUDA 12.8)
 	uv venv -p 3.11 .venv
-	uv pip install -p .venv/bin/python torch==2.5.1 torchvision==0.20.1 -r requirements.txt -r requirements-dev.txt
+	uv pip install -p .venv/bin/python torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cu128
+	uv pip install -p .venv/bin/python -r requirements.txt -r requirements-dev.txt
+
+venv-cpu:      ## Variante sans GPU (machine sans carte NVIDIA)
+	uv venv -p 3.11 .venv
+	uv pip install -p .venv/bin/python torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cpu
+	uv pip install -p .venv/bin/python -r requirements.txt -r requirements-dev.txt
+
+gpu:           ## Vérifie que le scheduler Airflow voit bien le GPU
+	docker compose exec airflow-scheduler python -c "from app.core.device import describe; print(describe())"
+
+tunnels:       ## Expose les 5 interfaces sur Internet (URL PUBLIQUES, voir scripts/tunnels.sh)
+	bash scripts/tunnels.sh
+
+tunnels-stop:  ## Coupe les tunnels
+	bash scripts/tunnels.sh --stop
+
+tunnels-urls:  ## Réaffiche les URL en cours
+	@cat .run/tunnels/urls.txt 2>/dev/null || echo "aucun tunnel actif (make tunnels)"
 
 test:
 	.venv/bin/python -m pytest -q

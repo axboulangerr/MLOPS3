@@ -84,3 +84,35 @@ def test_images_stored_in_db_and_browsable(client, env):
     (env.data_dir / "lot0" / img["filename"]).unlink()
     r = client.get(f"/images/{img['id']}/file")
     assert r.status_code == 200 and r.headers["content-type"] == "image/png" and r.content[:4] == b"\x89PNG"
+
+
+def test_preprocessed_image_endpoint(client, env):
+    import io
+
+    import numpy as np
+    from PIL import Image
+
+    from app.core.candidates import SCRATCH_DEFAULTS
+
+    copy_lot("lot2", env.data_dir, 2, with_labels=False)
+    ingest_lot("lot2")
+    img_id = client.get("/images").json()["items"][0]["id"]
+
+    detail = client.get(f"/images/{img_id}").json()
+    assert detail["preprocess"] == {"recipe": SCRATCH_DEFAULTS["preprocess"],
+                                    "height": env.image_height, "width": env.image_width}
+
+    r = client.get(f"/images/{img_id}/preprocessed")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png"
+    assert r.headers["x-preprocess-recipe"] == SCRATCH_DEFAULTS["preprocess"]
+    normale = np.array(Image.open(io.BytesIO(r.content)))
+    assert normale.shape == (env.image_height, env.image_width) and normale.dtype == np.uint8
+    assert (normale == 255).mean() > 0.3                     # fond blanc
+
+    inv = np.array(Image.open(io.BytesIO(client.get(f"/images/{img_id}/preprocessed?inverted=true").content)))
+    assert (normale.astype(int) + inv.astype(int) == 255).all()   # exactement l'inverse
+
+    # L'ancienne recette reste servable, une recette inconnue est refusée.
+    assert client.get(f"/images/{img_id}/preprocessed?recipe=fish_crop_inv").status_code == 200
+    assert client.get(f"/images/{img_id}/preprocessed?recipe=nawak").status_code == 422
+    assert client.get("/images/999999/preprocessed").status_code == 404

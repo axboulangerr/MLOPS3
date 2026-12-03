@@ -18,6 +18,7 @@ jobs:
     env:
       TORCH_ISOLATE: "0"        # pas de processus isolé hors macOS
       MLFLOW_TRACKING_URI: ""   # pas de serveur MLflow en CI
+      TORCH_DEVICE: cpu         # pas de GPU sur les runners GitHub
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -27,10 +28,10 @@ jobs:
           cache-dependency-path: |
             requirements-api.txt
             requirements-dev.txt
-      - name: Dépendances (PyTorch CPU, comme les images Docker)
+      - name: Dépendances (PyTorch CPU ; même version que les images Docker, sans CUDA)
         run: |
           python -m pip install --upgrade pip
-          pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cpu
           pip install -r requirements-dev.txt
       - name: Tests
         run: python -m pytest -q

@@ -163,6 +163,16 @@ select, input[type='file'] { font: inherit; padding: 6px 8px; border: 1px solid 
 .detail-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .detail-head h2 { margin: 0; font-size: 14px; }
 .detail-img { width: 100%; border: 1px solid var(--line); border-radius: 4px; background: #fffdf5; }
+/* Origine / normalisée côte à côte */
+.img-pair-block { display: flex; flex-direction: column; gap: 6px; }
+.img-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.img-pair figure { margin: 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.img-pair .detail-img { aspect-ratio: 256 / 160; object-fit: contain; }
+.img-pair .detail-img.on-dark { background: #111; }
+.img-pair figcaption { line-height: 1.3; }
+.img-pair-toggle { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.img-pair-toggle input { margin: 0; }
+@media (max-width: 480px) { .img-pair { grid-template-columns: 1fr; } }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 13px; }
 .facts dt { color: var(--ink-soft); }
 .facts dd { margin: 0; }
@@ -547,5 +557,78 @@ button:active:not(:disabled) { scale: 0.97; }
 .switch input { accent-color: var(--accent); width: 15px; height: 15px; }
 
 .chart-note { margin: 8px 0 0; color: var(--ink-soft); }
+
+/* Éditeur du labels.csv d'un lot (bouton « Annoter » du tableau des lots) */
+.labels-overlay { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center;
+  padding: 24px; background: rgba(18, 50, 77, 0.45); animation: fade 160ms var(--ease-out) both; }
+.labels-panel { display: flex; flex-direction: column; width: min(1040px, 100%); max-height: 100%;
+  background: var(--card); border-radius: 12px; box-shadow: 0 20px 50px rgba(18, 50, 77, 0.3);
+  animation: rise 200ms var(--ease-out) both; overflow: hidden; }
+.labels-head { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.labels-head h2 { margin: 0; font-size: 17px; }
+.labels-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+.labels-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 16px; border-top: 1px solid var(--line); background: var(--paper); }
+.labels-foot-actions { display: flex; gap: 8px; }
+.labels-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.notice.ok { color: var(--accent-strong); }
+
+.labels-table { width: 100%; }
+.labels-table thead th { position: sticky; top: 0; z-index: 1; background: var(--card); }
+.labels-table td, .labels-table th { vertical-align: middle; }
+.labels-img { display: flex; align-items: center; gap: 10px; font-weight: 400; }
+.labels-img img { border: 1px solid var(--line); border-radius: 4px; background: #fff; object-fit: contain; }
+.labels-table select { width: 100%; min-width: 56px; padding: 4px 6px; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--card); color: var(--ink); font: inherit; font-size: 13px; }
+.labels-table select.empty { color: var(--ink-soft); border-style: dashed; }
+.labels-table tr.dirty { background: var(--accent-soft); }
+.todo-tag { color: var(--ink-soft); }
+
+.paste-box { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--paper); }
+.paste-box textarea { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; resize: vertical; }
+.paste-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ---------------------------------------------------------------- téléphone
+   Les graphiques SVG ont déjà une géométrie compacte sous 640 px (useNarrow.js).
+   Ici : l'en-tête, les barres d'actions et les textes qui débordaient. */
+@media (max-width: 640px) {
+  /* L'en-tête passait sur une ligne : le badge champion était coupé à droite. */
+  .context { padding: 8px 12px; }
+  .context h1 { font-size: 20px; }
+  .context-right { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; }
+  .champion { font-size: 12px; padding: 3px 8px; max-width: 100%; }
+
+  .content { padding: 12px; gap: 12px; }
+  .card { padding: 12px; }
+  .chart-card h2 { font-size: 16px; margin-bottom: 8px; }
+
+  /* Un peu plus gros : le viewBox réduit ne suffit pas toujours sur les petits écrans. */
+  .axis-text { font-size: 12px; }
+  .chart-label, .chart-value { font-size: 13px; }
+  .chart-sub { font-size: 12px; }
+  .chart-legend { gap: 4px 12px; font-size: 12.5px; }
+
+  /* « + 4 autres CNN » tombait sous le titre du lot et prenait trois lignes. */
+  .realperf-bar { flex-direction: column; align-items: stretch; }
+  .realperf-bar .small-btn { align-self: flex-end; }
+  .realperf-head { flex-wrap: wrap; font-size: 13px; padding: 8px 4px; }
+  .realperf-more { font-size: 12px; white-space: nowrap; }
+
+  /* Confort tactile : cibles d'au moins 36 px. */
+  .realperf-head, .nav-item, .tool-item { min-height: 36px; }
+
+  /* Éditeur de labels : plein écran, vignettes plus petites, tableau défilant. */
+  .labels-overlay { padding: 0; }
+  .labels-panel { width: 100%; height: 100%; max-height: 100%; border-radius: 0; }
+  .labels-body { padding: 10px 12px; }
+  .labels-img { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .labels-img img { width: 56px; height: 35px; }
+  .labels-table select { min-width: 48px; font-size: 14px; padding: 6px 4px; }
+  .labels-foot { flex-direction: column; align-items: stretch; }
+  .labels-foot-actions { justify-content: flex-end; }
+}
 
 

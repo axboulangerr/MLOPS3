@@ -10,8 +10,10 @@ ENV PIP_CERT=/etc/ssl/certs/ca-certificates.crt \
     SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
 
 USER airflow
-# PyTorch CPU (images plus légères que la version CUDA)
-RUN pip install --no-cache-dir --default-timeout=300 --retries 10 torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cpu
+# PyTorch CUDA 12.8 : l'entraînement tourne sur le GPU de l'hôte (docker-compose réserve le device
+# nvidia pour airflow-scheduler). CUDA 12.8 est le minimum pour les cartes Blackwell (RTX 50xx, sm_120).
+# Image nettement plus lourde que la version CPU (~7 Go) : c'est le prix du GPU.
+RUN pip install --no-cache-dir --default-timeout=600 --retries 10 torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cu128
 COPY requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir --default-timeout=300 --retries 10 "apache-airflow==${AIRFLOW_VERSION}" -r /tmp/requirements.txt
 

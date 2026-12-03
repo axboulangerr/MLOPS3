@@ -15,12 +15,17 @@ IMAGENET_MEAN = [0.485, 0.456, 0.406]
 IMAGENET_STD = [0.229, 0.224, 0.225]
 
 
-RGB = "rgb"    # images couleur d'origine (extracteur de caractéristiques, CNN 1 à 4)
+RGB = "rgb"    # images couleur d'origine (extracteur de caractéristiques)
 GRAY = "gray"  # image d'origine convertie en niveaux de gris, sans recadrage
-# Recette du notebook de l'équipe (CNN 5) : poisson détouré, recadré et centré (preprocessing.py),
-# puis pixels inversés (1 - x) : fond = 0, poisson = valeurs fortes, ce dont ont besoin les
-# branches œil / dents qui finissent par un max pooling global.
+# Anciennes recettes par détourage de contours (modèles déjà entraînés avec elles).
+CROP = "fish_gray_crop_v1"
 CROP_INV = "fish_crop_inv"
+# Recette en service pour les 5 CNN : cadre du dessin retiré, grain blanchi, image centrée
+# (app/services/preprocessing.py), puis pixels inversés (1 - x) : fond = 0, poisson = valeurs
+# fortes, ce dont ont besoin les branches œil / dents qui finissent par un max pooling global.
+FRAME_INV = "fish_frame_inv"
+# Recettes dont la sortie est déjà noir et blanc, à la bonne taille, et doit être inversée.
+INVERTED = {CROP_INV, FRAME_INV}
 
 
 class Invert:
@@ -61,7 +66,7 @@ def build_transform(train: bool, settings: Settings | None = None, strong: bool 
             T.RandomAffine(degrees=4, translate=(0.03, 0.03), scale=(0.95, 1.05), fill=245),
             T.ColorJitter(brightness=0.15, contrast=0.15),
         ]
-    if preprocess == CROP_INV:
+    if preprocess in INVERTED:
         ops += [T.ToTensor(), Invert()]
     else:
         ops += [T.ToTensor(), T.Normalize([0.5], [0.5]) if gray else T.Normalize(IMAGENET_MEAN, IMAGENET_STD)]
@@ -80,11 +85,10 @@ def load_input(path: str, preprocess: str = RGB, settings: Settings | None = Non
     if preprocess == GRAY:
         with Image.open(path) as im:
             return im.convert("L")
-    from app.services.preprocessing import preprocess_fish_image
+    from app.services.preprocessing import preprocess_file
 
     s = settings or get_settings()
-    return Image.fromarray(preprocess_fish_image(path, (s.image_height, s.image_width),
-                                                 keep_scale=preprocess == CROP_INV), mode="L")
+    return Image.fromarray(preprocess_file(path, preprocess, (s.image_height, s.image_width)), mode="L")
 
 
 class FishDataset(Dataset):

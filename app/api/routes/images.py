@@ -93,6 +93,11 @@ def image_detail(image_id: int) -> dict:
         if row["nearest_image_id"]:
             nn = conn.execute("SELECT lot, filename FROM images WHERE id=?", (row["nearest_image_id"],)).fetchone()
             row["nearest"] = dict(nn) if nn else None
+    from app.core.candidates import SCRATCH_DEFAULTS
+
+    s = get_settings()
+    row["preprocess"] = {"recipe": SCRATCH_DEFAULTS.get("preprocess"),
+                         "height": s.image_height, "width": s.image_width}
     return _shape(row, preds)
 
 
@@ -124,3 +129,56 @@ def image_file(image_id: int):
     if get_settings().data_dir.resolve() not in path.parents or not path.exists():
         raise HTTPException(404, "fichier indisponible")
     return FileResponse(path)
+
+
+def _image_bytes(image_id: int) -> bytes:
+    """Octets de l'image d'origine : base d'abord, fichier du lot en repli."""
+    with get_conn() as conn:
+        blob = conn.execute("SELECT data FROM image_files WHERE image_id=?", (image_id,)).fetchone()
+        row = conn.execute("SELECT path FROM images WHERE id=?", (image_id,)).fetchone()
+    if blob:
+        return blob["data"]
+    if not row:
+        raise HTTPException(404, "image inconnue")
+    path = Path(row["path"]).resolve()
+    if get_settings().data_dir.resolve() not in path.parents or not path.exists():
+        raise HTTPException(404, "fichier indisponible")
+    return path.read_bytes()
+
+
+@router.get("/{image_id}/preprocessed")
+def image_preprocessed(
+    image_id: int,
+    recipe: Optional[str] = Query(None, description="nom de recette ; par défaut celle des candidats"),
+    inverted: bool = Query(False, description="true : pixels inversés, telle que le CNN la reçoit"),
+):
+    """Image normalisée : le résultat exact du prétraitement appliqué avant les CNN.
+
+    `inverted=true` ajoute l'inversion faite côté tenseur (build_transform), donc fond noir
+    et poisson clair : c'est littéralement ce que le réseau voit.
+    """
+    import cv2
+    import numpy as np
+
+    from app.core.candidates import SCRATCH_DEFAULTS
+    from app.services.preprocessing import RECIPES, apply_recipe
+
+    default = SCRATCH_DEFAULTS.get("preprocess")
+    name = recipe or (default if default in RECIPES else RECIPES[0])
+    if name not in RECIPES:
+        raise HTTPException(422, f"recette inconnue : {name} (attendu {', '.join(RECIPES)})")
+
+    raw = _image_bytes(image_id)
+    img = cv2.imdecode(np.frombuffer(raw, dtype=np.uint8), cv2.IMREAD_COLOR)
+    if img is None:
+        raise HTTPException(422, "image illisible")
+
+    s = get_settings()
+    out = apply_recipe(img, name, (s.image_height, s.image_width))
+    if inverted:
+        out = 255 - out
+    ok, png = cv2.imencode(".png", out)
+    if not ok:
+        raise HTTPException(500, "encodage PNG impossible")
+    return Response(content=png.tobytes(), media_type="image/png",
+                    headers={"Cache-Control": "public, max-age=3600", "X-Preprocess-Recipe": name})

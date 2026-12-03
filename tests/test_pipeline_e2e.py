@@ -43,7 +43,7 @@ def test_full_pipeline(env, tmp_path):
     assert r0["pred"]["n_predicted"] == 60
     champ = get_champion()
     assert champ and champ["architecture"] in {"cnn1_vgg", "cnn4_inception"}
-    assert champ["version"] == 1 and champ["config"].startswith("couleur")
+    assert champ["version"] == 1 and champ["config"].startswith("sans cadre, inversé")
     assert champ["n_train"] + champ["n_val"] == 60 and '"lot0"' in champ["train_lots"]
     assert champ["checkpoint_path"].endswith("_v1.pt")
 

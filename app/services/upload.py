@@ -93,6 +93,13 @@ def import_lot_zip(raw: bytes, filename: str | None = None, settings: Settings |
                     except Exception as e:  # noqa: BLE001 — image illisible, on refuse tout le lot
                         raise UploadError(f"Image illisible : {name}") from e
                 (tmp / name).write_bytes(data)
+            # Pas de labels.csv dans l'archive : on dépose le gabarit avant le renommage, pour que
+            # le lot arrive complet. Écrit après coup, il changerait l'empreinte et relancerait la
+            # pipeline une deuxième fois pour rien.
+            if s.labels_filename not in keep:
+                from app.services.annotation import ensure_labels_template
+
+                ensure_labels_template(tmp, s)
             if target.exists():  # créé entre-temps
                 raise UploadError(f"Le lot {lot} existe déjà.")
             tmp.rename(target)

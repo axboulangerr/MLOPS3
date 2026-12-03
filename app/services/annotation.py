@@ -71,19 +71,63 @@ def request_annotations(lot: str, reason_override: str | None = None, settings: 
     return {"lot": lot, "n_requested": len(rows), "n_novel": n_novel, "request_file": str(out) if out else None}
 
 
-def save_annotations(lot: str, labels: dict[str, dict[str, int]], settings: Settings | None = None) -> str:
-    """Fusionne des annotations (venant du front) dans app/data/<lot>/labels.csv."""
-    from app.services.ingestion import read_labels
+def ensure_labels_template(lot_dir, settings: Settings | None = None) -> bool:
+    """Crée `labels.csv` s'il manque : l'en-tête et une ligne vide par image, prête à remplir.
+
+    Appelé à l'ajout d'un lot (dépôt depuis le front, ou première ingestion d'un dossier déposé à la
+    main), pour que chaque lot ait toujours son fichier d'annotations à éditer. Les lignes vides ne
+    sont pas des étiquettes : `read_labels` les ignore, le lot reste « non étiqueté » et aucun
+    réentraînement n'est déclenché tant que rien n'est rempli.
+
+    Renvoie True si le fichier a été créé.
+    """
+    from app.services.lots import list_images
 
     s = settings or get_settings()
-    path = s.data_dir / lot / s.labels_filename
+    path = lot_dir / s.labels_filename
+    if path.exists():
+        return False
+    images = list_images(lot_dir)
+    if not images:
+        return False
+    try:
+        tmp = path.with_suffix(".csv.tmp")
+        with tmp.open("w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["filename", *ATTRIBUTE_NAMES])
+            for img in images:
+                w.writerow([img.name, *[""] * len(ATTRIBUTE_NAMES)])
+        tmp.replace(path)  # atomique : le watcher ne voit jamais un fichier à moitié écrit
+    except OSError as exc:  # dossier en lecture seule : l'annotation reste possible via SQLite
+        log.warning("impossible de créer %s : %s", path, exc)
+        return False
+    log.info("gabarit %s créé pour %s (%d images)", s.labels_filename, lot_dir.name, len(images))
+    return True
+
+
+def save_annotations(lot: str, labels: dict[str, dict[str, int]], settings: Settings | None = None) -> str:
+    """Fusionne des annotations (venant du front) dans app/data/<lot>/labels.csv.
+
+    Toutes les images du lot gardent leur ligne, même non annotées (colonnes vides) : le fichier
+    reste un gabarit complet, qu'on peut remplir image par image sans perdre les lignes restantes.
+    """
+    from app.services.ingestion import read_labels
+    from app.services.lots import list_images
+
+    s = settings or get_settings()
+    lot_dir = s.data_dir / lot
+    path = lot_dir / s.labels_filename
     existing, _ = read_labels(path)
     existing.update(labels)
+    # Ordre : les images présentes sur le disque, puis d'éventuelles lignes orphelines du fichier.
+    names = [p.name for p in list_images(lot_dir)] if lot_dir.is_dir() else []
+    names += sorted(set(existing) - set(names))
     tmp = path.with_suffix(".csv.tmp")
     with tmp.open("w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["filename", *ATTRIBUTE_NAMES])
-        for fname in sorted(existing):
-            w.writerow([fname, *[existing[fname][a] for a in ATTRIBUTE_NAMES]])
+        for fname in names:
+            vals = existing.get(fname)
+            w.writerow([fname, *([vals[a] for a in ATTRIBUTE_NAMES] if vals else [""] * len(ATTRIBUTE_NAMES))])
     tmp.replace(path)  # écriture atomique : le watcher ne lit jamais un fichier à moitié écrit
     return str(path)

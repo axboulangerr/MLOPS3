@@ -6,6 +6,18 @@
 | `stop_local.sh` | Arrête tout ce que `run_local.sh` a lancé |
 | `mlflow_local.py` | Serveur MLflow en un seul processus |
 | `benchmark_models.py` | Banc d'essai des architectures (validation croisée sur le train), hors pipeline |
+| `tunnels.sh` | Expose les 5 interfaces sur Internet via Cloudflare Quick Tunnels (`make tunnels`) |
+
+## `tunnels.sh`
+
+Un Quick Tunnel par interface (front, Airflow, MLflow, Grafana, API), sans compte Cloudflare ni nom
+de domaine. Le script récupère les URL attribuées, les écrit dans `.run/tunnels/urls.txt`, puis
+renseigne `AIRFLOW_BASE_URL` et `GRAFANA_ROOT_URL` dans `.env` et redémarre ces deux services : sans
+leur URL publique, leur page de connexion redirige vers `localhost`. Journaux dans `logs/tunnels/`,
+PID dans `.run/tunnels/`.
+
+**Les URL sont publiques et non protégées** (Airflow et Grafana en `admin`/`admin`, MLflow et l'API
+sans authentification). Voir l'avertissement en tête du script. Couper avec `make tunnels-stop`.
 
 ## `run_local.sh`
 

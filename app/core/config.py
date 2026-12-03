@@ -45,6 +45,8 @@ class Settings:
     val_fraction_mod: int = field(default_factory=lambda: _env_int("VAL_SPLIT_MOD", 5))  # 1 image sur 5 en validation
     seed: int = field(default_factory=lambda: _env_int("SEED", 42))
     torch_threads: int = field(default_factory=lambda: _env_int("TORCH_THREADS", 2))
+    # Périphérique de calcul : auto (GPU CUDA si disponible), cuda, cuda:0 ou cpu — voir app/core/device.py
+    torch_device: str = field(default_factory=lambda: os.getenv("TORCH_DEVICE", "auto"))
 
     # Comparaison sémantique / drift
     novelty_quantile: float = field(default_factory=lambda: _env_float("NOVELTY_QUANTILE", 0.05))

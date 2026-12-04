@@ -549,3 +549,19 @@ button:active:not(:disabled) { scale: 0.97; }
 .chart-note { margin: 8px 0 0; color: var(--ink-soft); }
 
 
+
+/* Page Logs (OpenTelemetry) */
+.logs-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 16px; border-bottom: 1px solid var(--line); }
+.logs-filters input:not([type='checkbox']) { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); min-width: 140px; }
+.logs-filters input.grow { flex: 1; min-width: 220px; }
+.logs-filters select:focus-visible, .logs-filters input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.live-toggle { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-soft); cursor: pointer; white-space: nowrap; }
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.live-dot.on { background: #1f9d55; animation: live-pulse 1.6s ease-in-out infinite; }
+@keyframes live-pulse { 50% { opacity: 0.35; } }
+.log-table tbody tr { animation: none; }
+.log-table td { vertical-align: top; }
+.log-msg { white-space: pre-wrap; word-break: break-word; font-family: var(--mono); font-size: 12.5px; }
+.log-table td.log-msg { min-width: 320px; }
+.log-table tr.log-error td { background: #fff7f7; }
+@media (prefers-reduced-motion: reduce) { .live-dot.on { animation: none; } }

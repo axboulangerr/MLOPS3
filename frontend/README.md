@@ -11,6 +11,7 @@ Application React (Vite), sans bibliothèque d'interface : composants et styles 
 | Modèles | `ModelsView.jsx` | Une carte par CNN ; sous-page avec le schéma des couches et les scores de chaque version ; lancement d'un entraînement |
 | Performances | `CompareView.jsx` | Graphiques comparant les CNN : classement, score et temps d'entraînement, progression avec les annotations, score par attribut |
 | Drift & alertes | `DriftView.jsx` | Statut de drift de chaque lot (stable, à surveiller, drift), historique, alertes à traiter |
+| Logs | `LogsView.jsx` | Journal OpenTelemetry en direct (API et pipeline) : filtres par niveau, service, lot et texte |
 | README | `ReadmeView.jsx` | Tous les README du projet, dont celui-ci |
 
 En bas de la sidebar, la zone **Nouveau lot** (`LotDrop.jsx`) accepte un zip.

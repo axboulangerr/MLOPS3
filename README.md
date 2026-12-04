@@ -30,6 +30,8 @@ Le premier build prend quelques minutes : il installe PyTorch CPU et télécharg
 | Grafana | http://localhost:3000 | admin / admin |
 | Front (lots, images, modèles, drift) | http://localhost:8088 | — |
 | API FastAPI | http://localhost:8000/docs | — |
+| Jaeger (traces OpenTelemetry) | http://localhost:16686 | — |
+| Prometheus (métriques OpenTelemetry) | http://localhost:9090 | — |
 
 Au démarrage, le DAG `lot_watcher` trouve `lot0`, `lot1` et `lot2` et lance une exécution de
 `fish_mlops_pipeline` par lot. Les exécutions passent une par une (`max_active_runs=1`).
@@ -67,6 +69,7 @@ reception_images ─┬─▶ stockage_caracteristiques_sqlite ─▶ comparaiso
 | Inférence / Prédiction en production | `app/services/inference.py` (lot entier, table `predictions`, avec confiance) + API `POST /predict` |
 | Evidently IA | `app/services/drift.py` : `DataDriftPreset` sur les stats d'image, la PCA des embeddings et les prédictions/confiances du champion. Rapport HTML dans `storage/reports/` |
 | Grafana | datasource SQLite et dashboard « Léviathan » provisionnés (`grafana/`) |
+| OpenTelemetry | `app/core/telemetry.py` : une trace par étape et par requête de l'API, logs rattachés à leur trace (page **Logs** du site), métriques. Collecteur, Jaeger et Prometheus dans `docker/otel/` |
 | Alerte Drift → Réception | `raise_drift_alert` : table `alerts` + webhook optionnel (`ALERT_WEBHOOK_URL`) + nouvelle demande d'annotation. Le `labels.csv` du prof relance la pipeline, qui demande un réentraînement (DAG `train_models`) |
 
 Le réentraînement n'a lieu que si les données étiquetées ont changé (`dataset_version`).

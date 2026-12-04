@@ -2,13 +2,14 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from './services/api.js'
 import { cnnName, pct } from './utils/format.js'
 import Sidebar from './components/Sidebar.jsx'
-import { IconCompare, IconDrift, IconImages, IconLots, IconModels, IconReadme } from './components/icons.jsx'
+import { IconCompare, IconDrift, IconImages, IconLogs, IconLots, IconModels, IconReadme } from './components/icons.jsx'
 import LotsView from './components/LotsView.jsx'
 import ImagesView from './components/ImagesView.jsx'
 import ModelsView from './components/ModelsView.jsx'
 import CompareView from './components/CompareView.jsx'
 import DriftView from './components/DriftView.jsx'
 import ReadmeView from './components/ReadmeView.jsx'
+import LogsView from './components/LogsView.jsx'
 import { NotificationBell, PipelineStatus, Toasts, useModelNotifications } from './components/ModelNotifications.jsx'
 
 const VIEWS = [
@@ -17,6 +18,7 @@ const VIEWS = [
   { id: 'models', label: 'Modèles', Icon: IconModels, Component: ModelsView },
   { id: 'performances', label: 'Performances', Icon: IconCompare, Component: CompareView },
   { id: 'drift', label: 'Drift & alertes', Icon: IconDrift, Component: DriftView },
+  { id: 'logs', label: 'Logs', Icon: IconLogs, Component: LogsView },
   { id: 'readme', label: 'README', Icon: IconReadme, Component: ReadmeView, bottom: true }, // en bas de la sidebar
 ]
 

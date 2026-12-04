@@ -58,6 +58,14 @@ export const IconCompare = (p) => (
   </svg>
 )
 
+// Logs : lignes de journal et pouls d'une trace
+export const IconLogs = (p) => (
+  <svg {...base} {...p}>
+    <path d="M4 6h10M4 10h7M4 14h5M4 18h8" />
+    <path d="M13 15h2l1.5-3 2 6 1.5-3H21" />
+  </svg>
+)
+
 export const IconReadme = (p) => (
   <svg {...base} {...p}>
     <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z" />

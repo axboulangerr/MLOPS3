@@ -196,6 +196,45 @@ CREATE INDEX IF NOT EXISTS idx_predictions_model ON predictions(model_id);
 CREATE INDEX IF NOT EXISTS idx_events_lot ON pipeline_events(lot);
 """
 
+# Traces et logs OpenTelemetry (app/core/telemetry.py), lus par la page « Logs » du site.
+# Horodatages UTC à la milliseconde ; identifiants au format W3C (hexadécimal).
+TELEMETRY_SCHEMA = """
+CREATE TABLE IF NOT EXISTS telemetry_spans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    trace_id TEXT NOT NULL,
+    span_id TEXT NOT NULL,
+    parent_span_id TEXT,             -- NULL : span racine de la trace
+    name TEXT NOT NULL,
+    service TEXT NOT NULL,           -- leviathan-pipeline | leviathan-api
+    kind TEXT,
+    start_time TEXT NOT NULL,
+    end_time TEXT NOT NULL,
+    duration_ms REAL NOT NULL,
+    status TEXT NOT NULL,            -- unset | ok | error
+    status_message TEXT,
+    lot TEXT,
+    attributes TEXT                  -- JSON
+);
+
+CREATE TABLE IF NOT EXISTS telemetry_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL,
+    level TEXT NOT NULL,             -- INFO | WARNING | ERROR | CRITICAL
+    logger TEXT NOT NULL,
+    message TEXT NOT NULL,
+    service TEXT NOT NULL,
+    trace_id TEXT,
+    span_id TEXT,
+    lot TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_tspans_trace ON telemetry_spans(trace_id);
+CREATE INDEX IF NOT EXISTS idx_tspans_start ON telemetry_spans(start_time);
+CREATE INDEX IF NOT EXISTS idx_tlogs_trace ON telemetry_logs(trace_id);
+CREATE INDEX IF NOT EXISTS idx_tlogs_created ON telemetry_logs(created_at);
+"""
+SCHEMA += TELEMETRY_SCHEMA
+
 
 def utcnow() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")

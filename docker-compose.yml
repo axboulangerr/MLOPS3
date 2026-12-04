@@ -12,6 +12,15 @@ x-airflow-common: &airflow-common
     AIRFLOW__API__AUTH_BACKENDS: airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session
     AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY:-change-me-leviathan}
     MLFLOW_TRACKING_URI: http://mlflow:5000
+    # OpenTelemetry : traces et métriques des étapes de la pipeline (app/core/telemetry.py)…
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+    OTEL_SERVICE_NAME: leviathan-pipeline
+    # … et métriques natives d'Airflow (scheduler, durées des tâches et des runs)
+    AIRFLOW__METRICS__OTEL_ON: "True"
+    AIRFLOW__METRICS__OTEL_HOST: otel-collector
+    AIRFLOW__METRICS__OTEL_PORT: "4318"
+    AIRFLOW__METRICS__OTEL_PREFIX: airflow
+    AIRFLOW__METRICS__OTEL_SSL_ACTIVE: "False"
     PROJECT_ROOT: /opt/project
     PYTHONPATH: /opt/project
   user: "${AIRFLOW_UID:-50000}:0"
@@ -96,6 +105,8 @@ services:
     env_file: .env
     environment:
       AIRFLOW_API_URL: http://airflow-webserver:8080/api/v1
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: leviathan-api
     volumes:
       - ./app:/opt/project/app
       - ./storage:/opt/project/storage
@@ -136,6 +147,41 @@ services:
     depends_on:
       airflow-init:
         condition: service_completed_successfully
+      prometheus:
+        condition: service_started
+      jaeger:
+        condition: service_started
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- OpenTelemetry (docker/otel/)
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.114.0
+    command: ["--config=/etc/otelcol/config.yml"]
+    volumes:
+      - ./docker/otel/otel-collector.yml:/etc/otelcol/config.yml:ro
+    ports:
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP
+    depends_on:
+      - jaeger
+    restart: unless-stopped
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.63.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "16686:16686"   # interface des traces
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    volumes:
+      - ./docker/otel/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      - otel-collector
     restart: unless-stopped
 
 volumes:

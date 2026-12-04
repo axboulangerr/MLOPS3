@@ -7,6 +7,7 @@
 | `airflow.Dockerfile` | Airflow (webserver, scheduler, initialisation) avec PyTorch CPU et le code de `app/` |
 | `api.Dockerfile` | L'API FastAPI (`requirements-api.txt`) |
 | `../frontend/Dockerfile` | Le site, compilé puis servi par nginx |
+| `otel/` | OpenTelemetry : configuration du collecteur et de Prometheus (cf. `otel/README.md`) |
 | `certs/` | Certificats d'entreprise à ajouter si un proxy filtre le réseau (fichiers `.crt` ignorés par git) |
 
 Le dépôt est monté dans les conteneurs : déposer un lot dans `app/data` sur la machine suffit à lancer la pipeline. Les données produites restent dans `storage/`.

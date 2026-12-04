@@ -12,6 +12,7 @@ Ces modules n'importent pas torch (sauf `process.py` indirectement) : Airflow pe
 | `candidates.py` | La liste des CNN en compétition et leurs hyperparamètres d'entraînement |
 | `process.py` | `run_isolated` : lance une étape lourde dans un processus Python neuf |
 | `logging.py` | Format des logs |
+| `telemetry.py` | OpenTelemetry : traces des étapes et de l'API, logs `app.*` rattachés à leur trace (SQLite, page Logs du site), export OTLP et métriques si un collecteur est configuré |
 
 ## Les 7 attributs (`attributes.py`)
 

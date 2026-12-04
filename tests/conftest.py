@@ -10,6 +10,10 @@ import pytest
 
 REAL_DATA = Path(__file__).resolve().parents[1] / "app" / "data"
 
+# Pas de télémétrie dans la vraie base pendant les tests (tests/test_telemetry.py l'active à part).
+os.environ["TELEMETRY_STORE"] = "0"
+os.environ.pop("OTEL_EXPORTER_OTLP_ENDPOINT", None)
+
 
 def copy_lot(src: str, dst_dir: Path, n: int, with_labels: bool) -> Path:
     out = dst_dir / src

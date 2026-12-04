@@ -1,0 +1,15 @@
+# Sources OpenTelemetry : métriques (Prometheus, alimenté par le collecteur) et traces (Jaeger).
+apiVersion: 1
+datasources:
+  - name: Prometheus (OpenTelemetry)
+    type: prometheus
+    uid: otel-prometheus
+    access: proxy
+    url: http://prometheus:9090
+    editable: false
+  - name: Jaeger (traces)
+    type: jaeger
+    uid: otel-jaeger
+    access: proxy
+    url: http://jaeger:16686
+    editable: false

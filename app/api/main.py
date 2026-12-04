@@ -4,7 +4,8 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import annotations, docs, images, lots, models, monitoring, predict
+from app.api.routes import annotations, docs, images, lots, models, monitoring, predict, telemetry as telemetry_routes
+from app.core import telemetry
 from app.core.database import init_db
 from app.schemas.api import HealthResponse
 from app.services.selection import get_champion
@@ -28,5 +29,8 @@ def health() -> HealthResponse:
 
 
 for r in (lots.router, images.router, annotations.router, models.router, predict.router, monitoring.router,
-          docs.router):
+          docs.router, telemetry_routes.router):
     app.include_router(r)
+
+# OpenTelemetry : une trace par requête (hors appels de suivi répétés), cf. app/core/telemetry.py.
+telemetry.instrument_fastapi(app)

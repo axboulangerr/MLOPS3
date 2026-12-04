@@ -63,4 +63,12 @@ export const api = {
   alerts: () => request('/alerts'),
   acknowledgeAlert: (id) => request(`/alerts/${id}/acknowledge`, { method: 'POST' }),
   events: () => request('/events?limit=60'),
+  // OpenTelemetry (page Logs) : logs gardés dans SQLite.
+  telemetryStatus: () => request('/telemetry/status'),
+  telemetryLogs: (params = {}) => request(`/telemetry/logs${query(params)}`),
+}
+
+function query(params) {
+  const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null && v !== false)).toString()
+  return q ? `?${q}` : ''
 }

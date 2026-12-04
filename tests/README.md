@@ -16,6 +16,7 @@ Chaque test tourne dans un **environnement jetable** (`conftest.py`, fixture `en
 | `test_api.py` | Routes de l'API sur une base de test : santé, lots, images, annotations, prédiction sans champion |
 | `test_upload.py` | Dépôt d'un lot en zip : nommage, fichiers ignorés, chemins piégés, refus |
 | `test_train_requests.py` | Demandes d'entraînement depuis le site : un CNN, tous, une seule à la fois |
+| `test_telemetry.py` | OpenTelemetry : une trace par étape (lot, tâche Airflow, échec), logs rattachés à la trace même dans le processus isolé, routes `/telemetry`, métriques OTLP, rien quand c'est coupé |
 | `test_drift_calibration.py` | Drift calibré sur des données synthétiques : même loi → stable, décalage → drift, baisse de confiance seule → drift |
 | `test_health_realperf.py` | Santé de la pipeline (watcher muet, entraînement lent puis figé, watcher en pause pendant un entraînement) ; performance réelle limitée aux lots jamais vus |
 | `test_selection_significance.py` | Champion conservé si l'écart n'est pas significatif, remplacé sinon ; F1 du bootstrap identique à scikit-learn |

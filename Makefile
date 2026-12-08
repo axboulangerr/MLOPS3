@@ -1,14 +1,23 @@
-.PHONY: up down logs test dashboard trigger venv venv-cpu gpu tunnels tunnels-stop tunnels-urls
+.PHONY: up up-cpu down logs logs-api test dashboard trigger venv venv-cpu gpu tunnels tunnels-stop tunnels-urls
 
-up:            ## Construit et lance toute la stack
-	@test -f .env || cp .env.example .env
-	docker compose up -d --build
+# Le GPU est un override : docker-compose.yml démarre partout, et docker-compose.gpu.yml
+# n'est ajouté que si le runtime nvidia est présent (détection dans scripts/up.sh).
+# Sans make (Windows) : bash scripts/up.sh [--cpu]
+
+up:            ## Construit et lance toute la stack (GPU détecté automatiquement)
+	bash scripts/up.sh
+
+up-cpu:        ## Idem, mais sans jamais réclamer de GPU
+	bash scripts/up.sh --cpu
 
 down:
 	docker compose down
 
 logs:
 	docker compose logs -f airflow-scheduler
+
+logs-api:      ## Journal de l'API (également lisible dans Grafana, section « Journal de l'API »)
+	docker compose logs -f api
 
 venv:          ## Environnement local de dev/test (Python 3.11 + torch CUDA 12.8)
 	uv venv -p 3.11 .venv

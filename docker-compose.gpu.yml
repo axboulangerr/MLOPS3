@@ -1,0 +1,20 @@
+# Override GPU : à ajouter seulement sur une machine avec une carte NVIDIA et le
+# NVIDIA Container Toolkit installé (runtime `nvidia` visible dans `docker info`).
+#
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+#
+# `make up` détecte le runtime et ajoute ce fichier automatiquement ; sinon toute la stack
+# tourne sur CPU (TORCH_DEVICE=auto). Vérification : `make gpu`.
+services:
+  airflow-scheduler:
+    # LocalExecutor : les entraînements tournent dans ce conteneur, c'est le seul qui a besoin du GPU.
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility

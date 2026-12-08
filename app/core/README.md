@@ -12,6 +12,7 @@ Ces modules n'importent pas torch (sauf `process.py` indirectement) : Airflow pe
 | `candidates.py` | La liste des CNN en compétition et leurs hyperparamètres d'entraînement |
 | `process.py` | `run_isolated` : lance une étape lourde dans un processus Python neuf |
 | `logging.py` | Format des logs |
+| `telemetry.py` | OpenTelemetry : logs et traces de l'API → table `api_logs` (section « Journal de l'API » de Grafana) |
 
 ## Les 7 attributs (`attributes.py`)
 
@@ -42,6 +43,7 @@ Mode WAL (lectures et écritures en parallèle). Les tables, dans l'ordre du tra
 | `predictions` | Les prédictions du champion pour chaque image |
 | `drift_reports`, `alerts` | Les analyses Evidently et les alertes de drift |
 | `pipeline_events` | Le journal de toutes les étapes, affiché dans Grafana |
+| `api_logs` | Le journal de l'API collecté par OpenTelemetry : requêtes, erreurs, latences, `trace_id` |
 
 `MIGRATIONS` ajoute les colonnes apparues après coup (`ALTER TABLE`), pour ne jamais devoir recréer la base.
 
@@ -62,5 +64,7 @@ Sur macOS, Airflow lance ses tâches par *fork*. Or torch, numpy et OpenMP se bl
 | `NOVELTY_QUANTILE` | 0.05 | Seuil de nouveauté de la comparaison sémantique |
 | `DRIFT_ALPHA`, `DRIFT_SHARE_THRESHOLD`, `DRIFT_NULL_DRAWS` | 0.05, 0.2, 200 | Calibrage du drift (voir `app/services/README.md`) |
 | `LOT_STABLE_SECONDS` | 20 | Délai sans modification avant de traiter un lot (copie terminée) |
+| `API_LOG_LEVEL`, `API_LOG_RETENTION_DAYS`, `API_LOG_EXCLUDE_PATHS` | INFO, 7, `/health,/docs…` | Journal de l'API : niveau, purge, routes non tracées |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | vide | Export OTLP supplémentaire (Loki, Tempo…) ; vide : SQLite seulement |
 
 Les réglages du budget d'annotation (`ANNOTATION_BUDGET`, `EXPECTED_LOTS`…) sont décrits dans `app/services/README.md`.

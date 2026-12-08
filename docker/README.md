@@ -1,6 +1,8 @@
 # docker : les images de la version Docker
 
-`docker-compose.yml` (à la racine) lance toute la plateforme : `make up` ou `docker compose up -d --build`.
+`docker-compose.yml` (à la racine) lance toute la plateforme : `make up`, ou `bash scripts/up.sh` sur une machine sans make.
+
+Il ne réclame aucun GPU, donc il démarre sur n'importe quelle machine. `docker-compose.gpu.yml` ajoute la carte NVIDIA au seul service `airflow-scheduler` ; il n'est chargé que si le runtime nvidia est détecté.
 
 | Fichier | Image |
 |---|---|

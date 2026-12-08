@@ -12,6 +12,7 @@
 | `ModelsView.jsx` | Cartes des CNN (`CnnCard`) et sous-page d'un CNN (`CnnDetail`) avec le tableau des versions |
 | `CompareView.jsx` | Page Performances : les CNN comparés en graphiques SVG, dont la **performance réelle** (validation contre lots jamais vus). Une couleur fixe par CNN (palette validée pour les daltoniens), toujours accompagnée du nom : la couleur n'est jamais le seul repère |
 | `DriftView.jsx` | Statut de drift par lot, historique des analyses, alertes avec bouton « Marquer comme traitée » |
+| `LogsView.jsx` | Journal de l'API (`GET /logs`, collecté par OpenTelemetry) : filtres niveau / route / recherche, compteurs, suivi en direct toutes les 5 s, attributs et `trace_id` dépliables |
 | `ReadmeView.jsx` | Lecture des README du projet, avec sommaire |
 
 ## Sous-dossier `models/`

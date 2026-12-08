@@ -2,6 +2,7 @@
 
 | Script | Rôle |
 |---|---|
+| `up.sh` | Lance la stack Docker : ajoute l'override GPU si la machine en a un, sinon tout tourne sur CPU (équivalent de `make up`, pour les machines sans make) |
 | `run_local.sh` | Lance toute la plateforme en local (macOS) |
 | `stop_local.sh` | Arrête tout ce que `run_local.sh` a lancé |
 | `mlflow_local.py` | Serveur MLflow en un seul processus |

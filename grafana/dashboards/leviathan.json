@@ -723,6 +723,906 @@
         "defaults": {},
         "overrides": []
       }
+    },
+    {
+      "id": 14,
+      "title": "Journal de l'API (OpenTelemetry)",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 15,
+      "title": "Requêtes API (fenêtre)",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mlops-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mlops-sqlite"
+          },
+          "refId": "A",
+          "queryText": "SELECT COUNT(*) AS n FROM api_logs WHERE ts >= datetime('now', '$fenetre') AND http_status IS NOT NULL",
+          "rawQueryText": "SELECT COUNT(*) AS n FROM api_logs WHERE ts >= datetime('now', '$fenetre') AND http_status IS NOT NULL",
+          "queryType": "table"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#59626e",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 16,
+      "title": "Erreurs serveur (5xx)",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mlops-sqlite"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 36,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mlops-sqlite"
+          },
+          "refId": "A",
+          "queryText": "SELECT COUNT(*) AS n FROM api_logs WHERE ts >= datetime('now', '$fenetre') AND http_status >= 500",
+          "rawQueryText": "SELECT COUNT(*) AS n FROM api_logs WHERE ts >= datetime('now', '$fenetre') AND http_status >= 500",
+          "queryType": "table"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#2e7d32",
+                "value": null
+              },
+              {
+                "color": "#d61019",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 17,
+      "title": "Erreurs client (4xx)",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mlops-sqlite"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 36,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mlops-sqlite"
+          },
+          "refId": "A",
+          "queryText": "SELECT COUNT(*) AS n FROM api_logs WHERE ts >= datetime('now', '$fenetre') AND http_status BETWEEN 400 AND 499",
+          "rawQueryText": "SELECT COUNT(*) AS n FROM api_logs WHERE ts >= datetime('now', '$fenetre') AND http_status BETWEEN 400 AND 499",
+          "queryType": "table"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#59626e",
+                "value": null
+              },
+              {
+                "color": "#e8a33d",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 18,
+      "title": "Latence moyenne",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mlops-sqlite"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 36,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mlops-sqlite"
+          },
+          "refId": "A",
+          "queryText": "SELECT ROUND(AVG(duration_ms),1) AS ms FROM api_logs WHERE ts >= datetime('now', '$fenetre')",
+          "rawQueryText": "SELECT ROUND(AVG(duration_ms),1) AS ms FROM api_logs WHERE ts >= datetime('now', '$fenetre')",
+          "queryType": "table"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#59626e",
+                "value": null
+              }
+            ]
+          },
+          "unit": "ms",
+          "decimals": 1
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 19,
+      "title": "Latence p95",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mlops-sqlite"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 36,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mlops-sqlite"
+          },
+          "refId": "A",
+          "queryText": "SELECT ROUND(MAX(duration_ms),1) AS ms FROM (\n  SELECT duration_ms FROM api_logs WHERE ts >= datetime('now', '$fenetre') AND duration_ms IS NOT NULL\n  ORDER BY duration_ms LIMIT (SELECT MAX(1, CAST(COUNT(*)*0.95 AS INT)) FROM api_logs\n                              WHERE ts >= datetime('now', '$fenetre') AND duration_ms IS NOT NULL))",
+          "rawQueryText": "SELECT ROUND(MAX(duration_ms),1) AS ms FROM (\n  SELECT duration_ms FROM api_logs WHERE ts >= datetime('now', '$fenetre') AND duration_ms IS NOT NULL\n  ORDER BY duration_ms LIMIT (SELECT MAX(1, CAST(COUNT(*)*0.95 AS INT)) FROM api_logs\n                              WHERE ts >= datetime('now', '$fenetre') AND duration_ms IS NOT NULL))",
+          "queryType": "table"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#59626e",
+                "value": null
+              }
+            ]
+          },
+          "unit": "ms",
+          "decimals": 1
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 20,
+      "title": "Dernier log reçu",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mlops-sqlite"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 36,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mlops-sqlite"
+          },
+          "refId": "A",
+          "queryText": "SELECT MAX(ts) AS dernier FROM api_logs WHERE ts >= datetime('now', '$fenetre')",
+          "rawQueryText": "SELECT MAX(ts) AS dernier FROM api_logs WHERE ts >= datetime('now', '$fenetre')",
+          "queryType": "table"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#59626e",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 21,
+      "title": "Trafic API par minute",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mlops-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mlops-sqlite"
+          },
+          "refId": "A",
+          "queryText": "SELECT (strftime('%s', ts)/60)*60 AS time,\n  SUM(http_status < 400) AS ok,\n  SUM(http_status BETWEEN 400 AND 499) AS erreurs_client,\n  SUM(http_status >= 500) AS erreurs_serveur\nFROM api_logs WHERE ts >= datetime('now', '$fenetre') AND http_status IS NOT NULL AND COALESCE(http_route,'') LIKE '$route'\nGROUP BY 1 ORDER BY 1",
+          "rawQueryText": "SELECT (strftime('%s', ts)/60)*60 AS time,\n  SUM(http_status < 400) AS ok,\n  SUM(http_status BETWEEN 400 AND 499) AS erreurs_client,\n  SUM(http_status >= 500) AS erreurs_serveur\nFROM api_logs WHERE ts >= datetime('now', '$fenetre') AND http_status IS NOT NULL AND COALESCE(http_route,'') LIKE '$route'\nGROUP BY 1 ORDER BY 1",
+          "queryType": "time series",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "fillOpacity": 25,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal"
+            }
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ok"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#2e7d32"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "erreurs_client"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e8a33d"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "erreurs_serveur"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d61019"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 22,
+      "title": "Latence moyenne par minute",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mlops-sqlite"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mlops-sqlite"
+          },
+          "refId": "A",
+          "queryText": "SELECT (strftime('%s', ts)/60)*60 AS time,\n  ROUND(AVG(duration_ms),1) AS latence_moyenne, ROUND(MAX(duration_ms),1) AS latence_max\nFROM api_logs WHERE ts >= datetime('now', '$fenetre') AND duration_ms IS NOT NULL AND COALESCE(http_route,'') LIKE '$route'\nGROUP BY 1 ORDER BY 1",
+          "rawQueryText": "SELECT (strftime('%s', ts)/60)*60 AS time,\n  ROUND(AVG(duration_ms),1) AS latence_moyenne, ROUND(MAX(duration_ms),1) AS latence_max\nFROM api_logs WHERE ts >= datetime('now', '$fenetre') AND duration_ms IS NOT NULL AND COALESCE(http_route,'') LIKE '$route'\nGROUP BY 1 ORDER BY 1",
+          "queryType": "time series",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never"
+          },
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 23,
+      "title": "Routes les plus appelées",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mlops-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 10,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mlops-sqlite"
+          },
+          "refId": "A",
+          "queryText": "SELECT COALESCE(http_route,'—') AS route, http_method AS methode,\n  COUNT(*) AS appels, SUM(http_status >= 400) AS erreurs,\n  ROUND(AVG(duration_ms),1) AS latence_moy_ms, ROUND(MAX(duration_ms),1) AS latence_max_ms\nFROM api_logs WHERE ts >= datetime('now', '$fenetre') AND http_status IS NOT NULL\nGROUP BY route, methode ORDER BY appels DESC LIMIT 25",
+          "rawQueryText": "SELECT COALESCE(http_route,'—') AS route, http_method AS methode,\n  COUNT(*) AS appels, SUM(http_status >= 400) AS erreurs,\n  ROUND(AVG(duration_ms),1) AS latence_moy_ms, ROUND(MAX(duration_ms),1) AS latence_max_ms\nFROM api_logs WHERE ts >= datetime('now', '$fenetre') AND http_status IS NOT NULL\nGROUP BY route, methode ORDER BY appels DESC LIMIT 25",
+          "queryType": "table"
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "erreurs"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#59626e",
+                      "value": null
+                    },
+                    {
+                      "color": "#d61019",
+                      "value": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 24,
+      "title": "Dernières erreurs de l'API",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mlops-sqlite"
+      },
+      "gridPos": {
+        "x": 10,
+        "y": 48,
+        "w": 14,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mlops-sqlite"
+          },
+          "refId": "A",
+          "queryText": "SELECT ts AS date, severity AS niveau,\n  COALESCE(http_method || ' ' || http_route, logger) AS source, substr(body,1,200) AS message, trace_id\nFROM api_logs WHERE ts >= datetime('now', '$fenetre') AND severity_number >= 17 ORDER BY id DESC LIMIT 50",
+          "rawQueryText": "SELECT ts AS date, severity AS niveau,\n  COALESCE(http_method || ' ' || http_route, logger) AS source, substr(body,1,200) AS message, trace_id\nFROM api_logs WHERE ts >= datetime('now', '$fenetre') AND severity_number >= 17 ORDER BY id DESC LIMIT 50",
+          "queryType": "table"
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 25,
+      "title": "Journal de l'API — flux détaillé",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "mlops-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 57,
+        "w": 24,
+        "h": 14
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "mlops-sqlite"
+          },
+          "refId": "A",
+          "queryText": "SELECT ts AS date, severity AS niveau,\n  http_method AS methode, http_route AS route, http_status AS statut, duration_ms AS ms,\n  logger AS scope, body AS message, trace_id, attributes AS attributs\nFROM api_logs WHERE ts >= datetime('now', '$fenetre') AND severity_number >= $severite AND COALESCE(http_route,'') LIKE '$route' AND body LIKE '%$recherche%' ORDER BY id DESC LIMIT 500",
+          "rawQueryText": "SELECT ts AS date, severity AS niveau,\n  http_method AS methode, http_route AS route, http_status AS statut, duration_ms AS ms,\n  logger AS scope, body AS message, trace_id, attributes AS attributs\nFROM api_logs WHERE ts >= datetime('now', '$fenetre') AND severity_number >= $severite AND COALESCE(http_route,'') LIKE '$route' AND body LIKE '%$recherche%' ORDER BY id DESC LIMIT 500",
+          "queryType": "table"
+        }
+      ],
+      "options": {
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "niveau"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "DEBUG": {
+                        "color": "#59626e",
+                        "index": 0
+                      },
+                      "INFO": {
+                        "color": "#2e7d32",
+                        "index": 1
+                      },
+                      "WARNING": {
+                        "color": "#e8a33d",
+                        "index": 2
+                      },
+                      "ERROR": {
+                        "color": "#d61019",
+                        "index": 3
+                      },
+                      "CRITICAL": {
+                        "color": "#d61019",
+                        "index": 4
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "statut"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#2e7d32",
+                      "value": null
+                    },
+                    {
+                      "color": "#e8a33d",
+                      "value": 400
+                    },
+                    {
+                      "color": "#d61019",
+                      "value": 500
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ms"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "date"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "trace_id"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "message"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto",
+                  "wrapText": true
+                }
+              }
+            ]
+          }
+        ]
+      }
     }
-  ]
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "fenetre",
+        "label": "Fenêtre",
+        "type": "custom",
+        "includeAll": false,
+        "multi": false,
+        "query": "-15 minutes : 15 min,-1 hours : 1 h,-6 hours : 6 h,-24 hours : 24 h,-7 days : 7 jours",
+        "current": {
+          "text": "24 h",
+          "value": "-24 hours"
+        },
+        "options": [
+          {
+            "text": "15 min",
+            "value": "-15 minutes",
+            "selected": false
+          },
+          {
+            "text": "1 h",
+            "value": "-1 hours",
+            "selected": false
+          },
+          {
+            "text": "6 h",
+            "value": "-6 hours",
+            "selected": false
+          },
+          {
+            "text": "24 h",
+            "value": "-24 hours",
+            "selected": true
+          },
+          {
+            "text": "7 jours",
+            "value": "-7 days",
+            "selected": false
+          }
+        ]
+      },
+      {
+        "name": "severite",
+        "label": "Niveau minimum",
+        "type": "custom",
+        "includeAll": false,
+        "multi": false,
+        "query": "0 : tout,9 : info et plus,13 : avertissements et plus,17 : erreurs seules",
+        "current": {
+          "text": "tout",
+          "value": "0"
+        },
+        "options": [
+          {
+            "text": "tout",
+            "value": "0",
+            "selected": true
+          },
+          {
+            "text": "info et plus",
+            "value": "9",
+            "selected": false
+          },
+          {
+            "text": "avertissements et plus",
+            "value": "13",
+            "selected": false
+          },
+          {
+            "text": "erreurs seules",
+            "value": "17",
+            "selected": false
+          }
+        ]
+      },
+      {
+        "name": "route",
+        "label": "Route",
+        "type": "query",
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "mlops-sqlite"
+        },
+        "includeAll": true,
+        "multi": false,
+        "allValue": "%",
+        "refresh": 2,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "query": "SELECT DISTINCT http_route FROM api_logs WHERE http_route IS NOT NULL ORDER BY 1",
+        "options": []
+      },
+      {
+        "name": "recherche",
+        "label": "Recherche",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": []
+      }
+    ]
+  }
 }

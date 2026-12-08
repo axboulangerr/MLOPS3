@@ -21,6 +21,7 @@ L'API ne fait pas tourner la pipeline elle-même : elle **lit la base** et **dé
 | `POST /models/train`, `GET /models/train-requests` | `routes/models.py` | Lancer un entraînement et suivre sa progression |
 | `GET /drift`, `/drift/{id}/report`, `/alerts`, `/events` | `routes/monitoring.py` | Analyses de drift (statut calibré), alertes, journal de la pipeline |
 | `POST /alerts/{id}/acknowledge` | `routes/monitoring.py` | Marquer une alerte comme traitée |
+| `GET /logs` | `routes/monitoring.py` | Journal de l'API collecté par OpenTelemetry (filtres `level`, `q`, `route`, `limit`) |
 | `GET /pipeline/health` | `routes/monitoring.py` | Santé de la pipeline : watcher, entraînements en cours, problèmes détectés |
 | `GET /models/uncertainty` | `routes/models.py` | Intervalle de confiance à 95 % du F1 de la dernière version de chaque CNN |
 | `GET /models/real-performance` | `routes/models.py` | Performance réelle de chaque modèle sur les lots annotés qu'il n'avait jamais vus |

@@ -191,7 +191,28 @@ CREATE TABLE IF NOT EXISTS pipeline_events (
     created_at TEXT NOT NULL
 );
 
+-- Journal de l'API, alimenté par OpenTelemetry (app/core/telemetry.py) et lu par Grafana.
+-- Colonnes calquées sur le modèle de données OTel (log record) + les attributs HTTP utiles.
+CREATE TABLE IF NOT EXISTS api_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,                -- horodatage UTC du log record
+    severity TEXT NOT NULL,          -- INFO | WARNING | ERROR …
+    severity_number INTEGER NOT NULL,-- SeverityNumber OTel (9 = INFO, 17 = ERROR)
+    service TEXT NOT NULL,           -- resource service.name
+    logger TEXT,                     -- scope du log (api.access, app.services.…)
+    body TEXT NOT NULL,              -- message
+    trace_id TEXT,                   -- relie les logs d'une même requête
+    span_id TEXT,
+    http_method TEXT,
+    http_route TEXT,
+    http_status INTEGER,
+    duration_ms REAL,
+    attributes TEXT                  -- JSON : attributs restants du log record
+);
+
 CREATE INDEX IF NOT EXISTS idx_images_lot ON images(lot);
+CREATE INDEX IF NOT EXISTS idx_api_logs_ts ON api_logs(ts DESC);
+CREATE INDEX IF NOT EXISTS idx_api_logs_severity ON api_logs(severity_number, ts DESC);
 CREATE INDEX IF NOT EXISTS idx_predictions_model ON predictions(model_id);
 CREATE INDEX IF NOT EXISTS idx_events_lot ON pipeline_events(lot);
 """

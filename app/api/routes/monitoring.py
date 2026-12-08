@@ -63,6 +63,32 @@ def events(lot: str | None = None, limit: int = 100) -> list[dict]:
         return [dict(r) for r in conn.execute(q + " ORDER BY id DESC LIMIT ?", (*args, limit))]
 
 
+@router.get("/logs")
+def api_logs(level: str | None = None, q: str | None = None, route: str | None = None,
+             limit: int = 200) -> list[dict]:
+    """Journal de l'API collecté par OpenTelemetry (mêmes données que la section Grafana).
+
+    `level` filtre à partir d'une sévérité (INFO, WARNING, ERROR), `q` cherche dans le message.
+    """
+    from app.core.telemetry import SEVERITY_NUMBER
+
+    sql, args = "SELECT * FROM api_logs WHERE 1=1", []
+    if level:
+        sql += " AND severity_number >= ?"
+        args.append(SEVERITY_NUMBER.get(level.upper(), 0))
+    if q:
+        sql += " AND body LIKE ?"
+        args.append(f"%{q}%")
+    if route:
+        sql += " AND http_route = ?"
+        args.append(route)
+    with get_conn() as conn:
+        rows = [dict(r) for r in conn.execute(sql + " ORDER BY id DESC LIMIT ?", (*args, min(limit, 2000)))]
+    for r in rows:
+        r["attributes"] = json.loads(r["attributes"]) if r["attributes"] else {}
+    return rows
+
+
 @router.get("/pipeline/health")
 def pipeline_health() -> dict:
     """État de la pipeline (watcher, entraînements en cours) : ok, slow, blocked ou unknown."""

@@ -18,20 +18,27 @@ Il en va de même quand on dépose un `labels.csv` dans un lot existant.
 
 ```bash
 cp .env.example .env
-make up            # ou : docker compose up -d --build
+make up                  # ou, sans make (Windows) : bash scripts/up.sh
 ```
+
+La même commande marche sur une machine avec ou sans carte graphique : `docker-compose.yml` ne
+réclame aucun GPU, et l'override `docker-compose.gpu.yml` n'est ajouté que si le runtime nvidia
+est détecté. Pour forcer le CPU sur une machine équipée : `make up-cpu` (ou `bash scripts/up.sh --cpu`).
 
 Le premier build prend une dizaine de minutes : il installe PyTorch CUDA 12.8 (~7 Go) et télécharge les
 poids ImageNet dans l'image.
 
 ### Entraînement sur GPU
 
-Les entraînements tournent sur le GPU NVIDIA de la machine hôte. Seul `airflow-scheduler` reçoit le GPU
-(`deploy.resources.reservations.devices` dans `docker-compose.yml`) : avec le `LocalExecutor`, c'est lui
-qui exécute les tâches, donc les entraînements. Le conteneur API reste sur PyTorch CPU.
+Sur une machine équipée, les entraînements tournent sur le GPU NVIDIA de l'hôte. Seul `airflow-scheduler`
+le reçoit (`deploy.resources.reservations.devices` dans `docker-compose.gpu.yml`) : avec le `LocalExecutor`,
+c'est lui qui exécute les tâches, donc les entraînements. Le conteneur API reste sur PyTorch CPU.
 
-Prérequis : pilote NVIDIA récent et Docker Desktop avec le backend WSL 2 (le passage du GPU y est natif).
-CUDA 12.8 est le minimum pour les cartes Blackwell (RTX 50xx, `sm_120`).
+**Sans GPU, rien à changer** : le fichier `docker-compose.gpu.yml` n'est tout simplement pas chargé et
+`TORCH_DEVICE=auto` retombe sur le CPU (les entraînements sont alors plus lents, le reste est identique).
+
+Prérequis côté GPU : pilote NVIDIA récent, NVIDIA Container Toolkit, et Docker Desktop avec le backend
+WSL 2 (le passage du GPU y est natif). CUDA 12.8 est le minimum pour les cartes Blackwell (RTX 50xx, `sm_120`).
 
 | Réglage (`.env`) | Effet |
 |---|---|
@@ -117,6 +124,7 @@ reception_images ─┬─▶ stockage_caracteristiques_sqlite ─▶ comparaiso
 | Inférence / Prédiction en production | `app/services/inference.py` (lot entier, table `predictions`, avec confiance) + API `POST /predict` |
 | Evidently IA | `app/services/drift.py` : `DataDriftPreset` sur les stats d'image, la PCA des embeddings et les prédictions/confiances du champion. Rapport HTML dans `storage/reports/` |
 | Grafana | datasource SQLite et dashboard « Léviathan » provisionnés (`grafana/`) |
+| OpenTelemetry | `app/core/telemetry.py` : logs et traces de l'API (requêtes, erreurs, latences) écrits dans la table `api_logs` → section **Journal de l'API** du tableau de bord, et route `GET /logs` |
 | Alerte Drift → Réception | `raise_drift_alert` : table `alerts` + webhook optionnel (`ALERT_WEBHOOK_URL`) + nouvelle demande d'annotation. Le `labels.csv` du prof relance la pipeline, qui demande un réentraînement (DAG `train_models`) |
 
 Le réentraînement n'a lieu que si les données étiquetées ont changé (`dataset_version`).

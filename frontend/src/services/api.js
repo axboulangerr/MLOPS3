@@ -72,4 +72,8 @@ export const api = {
   alerts: () => request('/alerts'),
   acknowledgeAlert: (id) => request(`/alerts/${id}/acknowledge`, { method: 'POST' }),
   events: () => request('/events?limit=60'),
+  // Journal de l'API collecté par OpenTelemetry (table api_logs).
+  logs: ({ level, q, route, limit = 200 } = {}) => request('/logs?' + new URLSearchParams(
+    Object.entries({ level, q, route, limit }).filter(([, v]) => v !== undefined && v !== null && v !== ''),
+  )),
 }

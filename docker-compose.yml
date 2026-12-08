@@ -89,18 +89,10 @@ services:
     <<: *airflow-common
     command: scheduler
     # LocalExecutor : les tâches (donc les entraînements) tournent dans ce conteneur.
-    # C'est le seul service auquel on passe le GPU de l'hôte.
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: all
-              capabilities: [gpu]
-    environment:
-      <<: *airflow-env
-      NVIDIA_VISIBLE_DEVICES: all
-      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    # Ce fichier ne réclame aucun GPU : il démarre donc sur n'importe quelle machine, et
+    # TORCH_DEVICE=auto retombe sur le CPU. Pour utiliser une carte NVIDIA, ajouter l'override :
+    #   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+    # `make up` le fait tout seul quand il détecte le runtime nvidia.
     depends_on:
       <<: *airflow-depends
       airflow-init:
@@ -130,6 +122,11 @@ services:
       context: ./frontend
       additional_contexts:
         certs: ./docker/certs
+      args:
+        # Les boutons « outils » du site suivent les ports réellement publiés (et les URL de tunnel).
+        VITE_GRAFANA_URL: ${GRAFANA_ROOT_URL:-http://localhost:${GRAFANA_PORT:-3000}}
+        VITE_AIRFLOW_URL: ${AIRFLOW_BASE_URL:-http://localhost:8080}
+        VITE_MLFLOW_URL: ${MLFLOW_PUBLIC_URL:-http://localhost:5001}
     image: leviathan-frontend:latest
     ports:
       - "8088:80"

@@ -2,6 +2,8 @@
 
 Application React (Vite), sans bibliothèque d'interface : composants et styles écrits dans le projet. En local : http://localhost:8088. Les appels `/api/…` sont redirigés vers l'API (port 8001) par `vite.config.js`.
 
+En Docker, c'est `nginx.conf` qui redirige `/api/…` vers le conteneur `api`. Le nom est résolu à chaque appel via le DNS interne de Docker (`resolver 127.0.0.11`) : sans cela, nginx garderait l'adresse apprise au démarrage et le site renverrait 502 dès que le conteneur API est recréé.
+
 ## Les pages
 
 | Page | Composant | Ce qu'on y fait |
@@ -11,6 +13,7 @@ Application React (Vite), sans bibliothèque d'interface : composants et styles 
 | Modèles | `ModelsView.jsx` | Une carte par CNN ; sous-page avec le schéma des couches et les scores de chaque version ; lancement d'un entraînement |
 | Performances | `CompareView.jsx` | Graphiques comparant les CNN : classement, score et temps d'entraînement, progression avec les annotations, score par attribut |
 | Drift & alertes | `DriftView.jsx` | Statut de drift de chaque lot (stable, à surveiller, drift), historique, alertes à traiter |
+| Journal API | `LogsView.jsx` | Tout ce qui se passe côté API : requêtes, erreurs, latences et logs applicatifs (OpenTelemetry), avec suivi en direct |
 | README | `ReadmeView.jsx` | Tous les README du projet, dont celui-ci |
 
 En bas de la sidebar, la zone **Nouveau lot** (`LotDrop.jsx`) accepte un zip.

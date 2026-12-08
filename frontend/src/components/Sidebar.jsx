@@ -1,10 +1,13 @@
 import { IconExternal, LeviathanMark } from './icons.jsx'
 import LotDrop from './LotDrop.jsx'
 
+// URL injectées à la compilation par docker-compose (build.args) : elles suivent les ports
+// réellement publiés (GRAFANA_PORT) et les URL publiques des tunnels. Valeurs par défaut = ports
+// du docker-compose, pour `npm run dev` hors Docker.
 const TOOLS = [
-  { label: 'Airflow', href: 'http://localhost:8080' },
-  { label: 'MLflow', href: 'http://localhost:5001' },
-  { label: 'Grafana', href: 'http://localhost:3000' },
+  { label: 'Airflow', href: import.meta.env.VITE_AIRFLOW_URL || 'http://localhost:8080' },
+  { label: 'MLflow', href: import.meta.env.VITE_MLFLOW_URL || 'http://localhost:5001' },
+  { label: 'Grafana', href: import.meta.env.VITE_GRAFANA_URL || 'http://localhost:3000' },
 ]
 
 // Navigation principale. `badges` : {id_de_vue: {count, tone, label}} — compteurs d'état (lots à

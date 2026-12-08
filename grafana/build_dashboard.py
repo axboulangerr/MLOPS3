@@ -17,14 +17,21 @@ def panel(title, typ, sql, x, y, w, h, time_cols=None, fmt="table", options=None
             "fieldConfig": {"defaults": defaults or {}, "overrides": overrides or []}}
 
 
-def stat(title, sql, x, unit=None, steps=None, decimals=None):
+def row(title, y):
+    """Bandeau de séparation entre deux sections du tableau de bord."""
+    _pid[0] += 1
+    return {"id": _pid[0], "title": title, "type": "row", "collapsed": False, "panels": [],
+            "gridPos": {"x": 0, "y": y, "w": 24, "h": 1}}
+
+
+def stat(title, sql, x, unit=None, steps=None, decimals=None, y=0, w=4, h=4):
     d = {"color": {"mode": "thresholds"},
          "thresholds": {"mode": "absolute", "steps": steps or [{"color": GREY, "value": None}]}}
     if unit:
         d["unit"] = unit
     if decimals is not None:
         d["decimals"] = decimals
-    return panel(title, "stat", sql, x, 0, 4, 4, defaults=d,
+    return panel(title, "stat", sql, x, y, w, h, defaults=d,
                  options={"reduceOptions": {"calcs": ["lastNotNull"], "fields": "/.*/", "values": False},
                           "colorMode": "value", "graphMode": "none", "textMode": "value"})
 
@@ -87,10 +94,120 @@ WHERE p.model_id=(SELECT id FROM models WHERE is_champion=1) GROUP BY i.lot ORDE
           "FROM pipeline_events ORDER BY id DESC LIMIT 100", 12, 27, 12, 8),
 ]
 
+# ---------------------------------------------------------------------------------------
+# Journal de l'API (OpenTelemetry) — table api_logs, alimentée par app/core/telemetry.py.
+# Toutes les requêtes filtrent sur les variables du tableau de bord : $fenetre, $severite,
+# $route, $recherche (voir `templating` plus bas).
+# ---------------------------------------------------------------------------------------
+WINDOW = "ts >= datetime('now', '$fenetre')"
+FILTERS = (f"{WINDOW} AND severity_number >= $severite AND COALESCE(http_route,'') LIKE '$route' "
+           "AND body LIKE '%$recherche%'")
+
+panels += [
+    row("Journal de l'API (OpenTelemetry)", 35),
+    stat("Requêtes API (fenêtre)", f"SELECT COUNT(*) AS n FROM api_logs WHERE {WINDOW} AND http_status IS NOT NULL",
+         0, y=36),
+    stat("Erreurs serveur (5xx)", f"SELECT COUNT(*) AS n FROM api_logs WHERE {WINDOW} AND http_status >= 500", 4,
+         y=36, steps=[{"color": GREEN, "value": None}, {"color": RED, "value": 1}]),
+    stat("Erreurs client (4xx)", f"SELECT COUNT(*) AS n FROM api_logs WHERE {WINDOW} AND http_status BETWEEN 400 AND 499",
+         8, y=36, steps=[{"color": GREY, "value": None}, {"color": AMBER, "value": 1}]),
+    stat("Latence moyenne", f"SELECT ROUND(AVG(duration_ms),1) AS ms FROM api_logs WHERE {WINDOW}", 12,
+         y=36, unit="ms", decimals=1),
+    stat("Latence p95", f"""SELECT ROUND(MAX(duration_ms),1) AS ms FROM (
+  SELECT duration_ms FROM api_logs WHERE {WINDOW} AND duration_ms IS NOT NULL
+  ORDER BY duration_ms LIMIT (SELECT MAX(1, CAST(COUNT(*)*0.95 AS INT)) FROM api_logs
+                              WHERE {WINDOW} AND duration_ms IS NOT NULL))""", 16, y=36, unit="ms", decimals=1),
+    stat("Dernier log reçu", f"SELECT MAX(ts) AS dernier FROM api_logs WHERE {WINDOW}", 20, y=36),
+
+    panel("Trafic API par minute", "timeseries", f"""SELECT (strftime('%s', ts)/60)*60 AS time,
+  SUM(http_status < 400) AS ok,
+  SUM(http_status BETWEEN 400 AND 499) AS erreurs_client,
+  SUM(http_status >= 500) AS erreurs_serveur
+FROM api_logs WHERE {WINDOW} AND http_status IS NOT NULL AND COALESCE(http_route,'') LIKE '$route'
+GROUP BY 1 ORDER BY 1""", 0, 40, 12, 8, time_cols=["time"], fmt="time series",
+          defaults={"custom": {"fillOpacity": 25, "lineWidth": 1, "showPoints": "never",
+                               "stacking": {"mode": "normal"}}, "min": 0},
+          options={"legend": {"showLegend": True, "displayMode": "list", "placement": "bottom"},
+                   "tooltip": {"mode": "multi", "sort": "none"}},
+          overrides=[{"matcher": {"id": "byName", "options": name},
+                      "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": color}}]}
+                     for name, color in (("ok", GREEN), ("erreurs_client", AMBER), ("erreurs_serveur", RED))]),
+
+    panel("Latence moyenne par minute", "timeseries", f"""SELECT (strftime('%s', ts)/60)*60 AS time,
+  ROUND(AVG(duration_ms),1) AS latence_moyenne, ROUND(MAX(duration_ms),1) AS latence_max
+FROM api_logs WHERE {WINDOW} AND duration_ms IS NOT NULL AND COALESCE(http_route,'') LIKE '$route'
+GROUP BY 1 ORDER BY 1""", 12, 40, 12, 8, time_cols=["time"], fmt="time series",
+          defaults={"unit": "ms", "custom": {"fillOpacity": 10, "lineWidth": 1, "showPoints": "never"}, "min": 0},
+          options={"legend": {"showLegend": True, "displayMode": "list", "placement": "bottom"},
+                   "tooltip": {"mode": "multi", "sort": "none"}}),
+
+    panel("Routes les plus appelées", "table", f"""SELECT COALESCE(http_route,'—') AS route, http_method AS methode,
+  COUNT(*) AS appels, SUM(http_status >= 400) AS erreurs,
+  ROUND(AVG(duration_ms),1) AS latence_moy_ms, ROUND(MAX(duration_ms),1) AS latence_max_ms
+FROM api_logs WHERE {WINDOW} AND http_status IS NOT NULL
+GROUP BY route, methode ORDER BY appels DESC LIMIT 25""", 0, 48, 10, 9,
+          overrides=[{"matcher": {"id": "byName", "options": "erreurs"},
+                      "properties": [{"id": "custom.cellOptions", "value": {"type": "color-text"}},
+                                     {"id": "thresholds", "value": {"mode": "absolute", "steps": [
+                                         {"color": GREY, "value": None}, {"color": RED, "value": 1}]}}]}]),
+
+    panel("Dernières erreurs de l'API", "table", f"""SELECT ts AS date, severity AS niveau,
+  COALESCE(http_method || ' ' || http_route, logger) AS source, substr(body,1,200) AS message, trace_id
+FROM api_logs WHERE {WINDOW} AND severity_number >= 17 ORDER BY id DESC LIMIT 50""", 10, 48, 14, 9),
+
+    panel("Journal de l'API — flux détaillé", "table", f"""SELECT ts AS date, severity AS niveau,
+  http_method AS methode, http_route AS route, http_status AS statut, duration_ms AS ms,
+  logger AS scope, body AS message, trace_id, attributes AS attributs
+FROM api_logs WHERE {FILTERS} ORDER BY id DESC LIMIT 500""", 0, 57, 24, 14,
+          options={"cellHeight": "sm", "footer": {"show": False}},
+          overrides=[
+              {"matcher": {"id": "byName", "options": "niveau"},
+               "properties": [{"id": "custom.cellOptions", "value": {"type": "color-text"}},
+                              {"id": "mappings", "value": [{"type": "value", "options": {
+                                  "DEBUG": {"color": GREY, "index": 0}, "INFO": {"color": GREEN, "index": 1},
+                                  "WARNING": {"color": AMBER, "index": 2}, "ERROR": {"color": RED, "index": 3},
+                                  "CRITICAL": {"color": RED, "index": 4}}}]},
+                              {"id": "custom.width", "value": 90}]},
+              {"matcher": {"id": "byName", "options": "statut"},
+               "properties": [{"id": "custom.cellOptions", "value": {"type": "color-text"}},
+                              {"id": "thresholds", "value": {"mode": "absolute", "steps": [
+                                  {"color": GREEN, "value": None}, {"color": AMBER, "value": 400},
+                                  {"color": RED, "value": 500}]}},
+                              {"id": "custom.width", "value": 80}]},
+              {"matcher": {"id": "byName", "options": "ms"},
+               "properties": [{"id": "unit", "value": "ms"}, {"id": "decimals", "value": 1},
+                              {"id": "custom.width", "value": 90}]},
+              {"matcher": {"id": "byName", "options": "date"}, "properties": [{"id": "custom.width", "value": 170}]},
+              {"matcher": {"id": "byName", "options": "trace_id"},
+               "properties": [{"id": "custom.width", "value": 170}]},
+              {"matcher": {"id": "byName", "options": "message"},
+               "properties": [{"id": "custom.cellOptions", "value": {"type": "auto", "wrapText": True}}]}]),
+]
+
+TEMPLATING = {"list": [
+    {"name": "fenetre", "label": "Fenêtre", "type": "custom", "includeAll": False, "multi": False,
+     "query": "-15 minutes : 15 min,-1 hours : 1 h,-6 hours : 6 h,-24 hours : 24 h,-7 days : 7 jours",
+     "current": {"text": "24 h", "value": "-24 hours"},
+     "options": [{"text": t, "value": v, "selected": v == "-24 hours"} for t, v in (
+         ("15 min", "-15 minutes"), ("1 h", "-1 hours"), ("6 h", "-6 hours"),
+         ("24 h", "-24 hours"), ("7 jours", "-7 days"))]},
+    {"name": "severite", "label": "Niveau minimum", "type": "custom", "includeAll": False, "multi": False,
+     "query": "0 : tout,9 : info et plus,13 : avertissements et plus,17 : erreurs seules",
+     "current": {"text": "tout", "value": "0"},
+     "options": [{"text": t, "value": v, "selected": v == "0"} for t, v in (
+         ("tout", "0"), ("info et plus", "9"), ("avertissements et plus", "13"), ("erreurs seules", "17"))]},
+    {"name": "route", "label": "Route", "type": "query", "datasource": DS, "includeAll": True, "multi": False,
+     "allValue": "%", "refresh": 2, "current": {"text": "All", "value": "$__all"},
+     "query": "SELECT DISTINCT http_route FROM api_logs WHERE http_route IS NOT NULL ORDER BY 1",
+     "options": []},
+    {"name": "recherche", "label": "Recherche", "type": "textbox", "query": "",
+     "current": {"text": "", "value": ""}, "options": []},
+]}
+
 dashboard = {"uid": "leviathan", "title": "Léviathan — production & drift", "timezone": "browser",
              "refresh": "30s", "time": {"from": "now-7d", "to": "now"}, "schemaVersion": 39, "version": 1,
-             "editable": True, "tags": ["mlops"], "panels": panels}
+             "editable": True, "tags": ["mlops"], "panels": panels, "templating": TEMPLATING}
 
 out = Path(__file__).parent / "dashboards" / "leviathan.json"
-out.write_text(json.dumps(dashboard, indent=2, ensure_ascii=False))
+out.write_text(json.dumps(dashboard, indent=2, ensure_ascii=False), encoding="utf-8")
 print(f"{out} ({len(panels)} panneaux)")

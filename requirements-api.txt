@@ -9,3 +9,8 @@ pillow>=10.0
 scikit-learn==1.5.2
 opencv-python-headless==4.10.0.84
 markdown-it-py>=3.0,<5  # rendu des README (page README du front)
+
+# Télémétrie : logs + traces de l'API (app/core/telemetry.py → table api_logs → Grafana)
+opentelemetry-sdk==1.46.1
+opentelemetry-instrumentation-fastapi==0.67b1
+opentelemetry-exporter-otlp-proto-http==1.46.1  # export OTLP optionnel (OTEL_EXPORTER_OTLP_ENDPOINT)

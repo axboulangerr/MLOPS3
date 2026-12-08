@@ -20,3 +20,4 @@ Chaque test tourne dans un **environnement jetable** (`conftest.py`, fixture `en
 | `test_health_realperf.py` | Santé de la pipeline (watcher muet, entraînement lent puis figé, watcher en pause pendant un entraînement) ; performance réelle limitée aux lots jamais vus |
 | `test_selection_significance.py` | Champion conservé si l'écart n'est pas significatif, remplacé sinon ; F1 du bootstrap identique à scikit-learn |
 | `test_docs.py` | Page README : découverte des fichiers et rendu Markdown sans HTML exécutable |
+| `test_telemetry_logs.py` | Journal de l'API (OpenTelemetry) : requêtes écrites dans `api_logs`, niveaux, route gabarit, filtres de `GET /logs` |
